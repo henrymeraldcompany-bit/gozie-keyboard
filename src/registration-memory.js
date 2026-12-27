@@ -3,7 +3,7 @@
 export const BANK_LIMIT=8,SLOT_COUNT=10,SEQUENCE_LIMIT=40;
 export const FREEZE_CATEGORIES=[
  ['voices','Voices & layers'],['style','Style & tempo'],['mixer','Mixer & effects'],
- ['accompaniment','Accompaniment, pads & chords'],['keyboard','Keyboard controls'],['midi','MIDI routing preferences'],
+ ['accompaniment','Accompaniment, pads & chords'],['keyboard','Keyboard controls'],['midi','MIDI routing preferences'],['vocal','Vocal effect preferences'],
 ];
 const clone=x=>JSON.parse(JSON.stringify(x));
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -91,6 +91,7 @@ const fields={
  accompaniment:['acmp','metro','loop','pads'],
  keyboard:['transpose','octave','tune','split','splitEnabled','fingering','sustain','harmony','arpeggio','mono'],
  midi:['midiPrefs'],
+ vocal:['vocalPrefs'],
 };
 const partFields={voices:['voice','enabled','octave','patch','patchName'],mixer:['volume','pan','muted','solo','mix']};
 function assignFields(target,source,keys){for(const key of keys){if(Object.hasOwn(source,key)&&source[key]!==undefined)target[key]=clone(source[key]);else delete target[key]}}

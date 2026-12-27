@@ -1,10 +1,14 @@
-import {VOICES,frequency,clamp} from './music.js?v=14';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=14';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=14';
+import {VOICES,frequency,clamp} from './music.js?v=15';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=15';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=15';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[]}
  async init(state,offlineContext=null){
-  if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();this.limiter=c.createDynamicsCompressor();this.limiter.threshold.value=-15;this.limiter.ratio.value=5;this.master.connect(this.limiter);this.limiter.connect(c.destination);if(!this.offline){this.capture=c.createMediaStreamDestination();this.limiter.connect(this.capture);}
+  if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();
+   // Independent final mix routes let a mic enter the recorder without being
+   // heard, and let headphone monitoring stay out of a recording.
+   if(!this.offline){this.capture=c.createMediaStreamDestination();this.liveMix=c.createDynamicsCompressor();this.captureMix=c.createDynamicsCompressor();for(const mix of [this.liveMix,this.captureMix]){mix.threshold.value=-2;mix.knee.value=0;mix.ratio.value=16;mix.attack.value=.003;mix.release.value=.09}this.liveMix.connect(c.destination);this.captureMix.connect(this.capture)}
+   this.limiter=c.createDynamicsCompressor();this.limiter.threshold.value=-15;this.limiter.ratio.value=5;this.master.connect(this.limiter);if(this.offline)this.limiter.connect(c.destination);else{this.limiter.connect(this.liveMix);this.limiter.connect(this.captureMix)}
    this.reverb=c.createConvolver();const len=c.sampleRate*1.7,buffer=c.createBuffer(2,len,c.sampleRate);for(let k=0;k<2;k++){let d=buffer.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.7)*.4}this.reverb.buffer=buffer;this.wet=c.createGain();this.reverb.connect(this.wet).connect(this.master);
    this.delay=c.createDelay(1);this.delay.delayTime.value=.27;this.feedback=c.createGain();this.feedback.gain.value=.25;this.delay.connect(this.feedback).connect(this.delay);this.delayWet=c.createGain();this.delay.connect(this.delayWet).connect(this.master);
    for(let i=0;i<26;i++){const gain=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();const low=c.createBiquadFilter(),mid=c.createBiquadFilter(),high=c.createBiquadFilter(),rev=c.createGain(),del=c.createGain();low.type='lowshelf';low.frequency.value=180;mid.type='peaking';mid.frequency.value=1000;mid.Q.value=.85;high.type='highshelf';high.frequency.value=4200;gain.connect(low).connect(mid).connect(high).connect(pan);pan.connect(this.master);pan.connect(rev).connect(this.reverb);pan.connect(del).connect(this.delay);this.parts.push({gain,pan,low,mid,high,rev,del});}
