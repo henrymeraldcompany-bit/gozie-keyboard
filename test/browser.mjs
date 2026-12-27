@@ -47,6 +47,15 @@ try{
  await p.locator('[data-pad="0"]').click();assert.equal(await p.locator('[data-pad="0"]').getAttribute('aria-pressed'),'false');
  await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('[data-tab="Pads"]').click();assert.equal(await p.locator('#padBank').inputValue(),'1');assert.equal(await p.locator('#padName').inputValue(),'QA Pad');assert((await p.locator('[data-act="padRepeat"]').innerText()).includes('ON'));assert((await p.locator('[data-padstep="1"]').getAttribute('class')).includes('active'));
  await p.locator('[data-tab="Mixer"]').click();await p.locator('[data-mute="1"]').click();assert((await p.locator('[data-mute="1"]').getAttribute('class')).includes('active'));await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('[data-tab="Mixer"]').click();assert((await p.locator('[data-mute="1"]').getAttribute('class')).includes('active'));
+ // Drum kit editor affects actual preview audio and survives registration/reload.
+ await p.locator('#sound').click();await p.locator('#drumKit').selectOption('electro');await p.locator('#drumNote').selectOption('36');await range('[data-drum="tune"]',-5.5);await range('[data-drum="level"]',.75);
+ assert.equal(await p.locator('[data-drum="tune"]').inputValue(),'-5.5');
+ await p.locator('[data-act="drumPreview"]').click();await p.waitForTimeout(80);
+ assert(await p.evaluate(()=>{const a=window.qaAnalyser,b=new Float32Array(a.fftSize);a.getFloatTimeDomainData(b);return Math.max(...b.map(Math.abs))>.001}),'actual drum preview signal');
+ await p.locator('[data-act="memory"]').click();await p.locator('[data-reg="1"]').click();
+ await p.locator('#drumKit').selectOption('brush');await p.locator('[data-act="drumReset"]').click();
+ await p.locator('[data-reg="1"]').click();assert.equal(await p.locator('#drumKit').inputValue(),'electro');assert.equal(await p.locator('[data-drum="tune"]').inputValue(),'-5.5');assert.equal(await p.locator('[data-drum="level"]').inputValue(),'0.75');
+ await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('[data-tab="Mixer"]').click();assert.equal(await p.locator('#drumKit').inputValue(),'electro');assert.equal(await p.locator('[data-drum="tune"]').inputValue(),'-5.5');
  // Import an original synthetic fixture on channels 1, 10 and 16, not a commercial song.
  await p.locator('[data-tab="Sequencer"]').click();
  const fixture=newSong('Original test notes');fixture.events=[{id:1,tick:0,length:960,note:60,velocity:100,channel:0,program:0},{id:2,tick:480,length:480,note:36,velocity:90,channel:9,program:0},{id:3,tick:240,length:720,note:67,velocity:96,channel:15,program:48}];fixture.tempos=[{tick:0,us:500000},{tick:480,us:600000}];
@@ -67,16 +76,26 @@ try{
  assert.equal(mixedWAV.length,stemWAV.length);
  const rmsPCM=(buffer,start,end)=>{let sum=0,n=0;for(let p=44+Math.floor(start*44100)*4;p<44+Math.floor(end*44100)*4&&p+1<buffer.length;p+=2){const v=buffer.readInt16LE(p)/32768;sum+=v*v;n++}return Math.sqrt(sum/n)};
  assert(rmsPCM(mixedWAV,.08,.20)>.001,'full mix contains opening note');assert(rmsPCM(stemWAV,.08,.20)<.0001,'isolated later track starts with silence');assert(rmsPCM(stemWAV,.35,.55)>.001,'isolated track has actual generated signal');
+ // Different kits produce distinct actual isolated drum WAVs through the same MIDI notes.
+ await p.locator('[data-seq-track="9"]').click();
+ const electroWAV=await downloadWAV('wavTrack');await p.waitForFunction(()=>!document.querySelector('[data-seq="wavMix"]').disabled);
+ await p.locator('[data-tab="Mixer"]').click();await p.locator('#drumKit').selectOption('studio');await p.locator('[data-tab="Sequencer"]').click();
+ const studioWAV=await downloadWAV('wavTrack');await p.waitForFunction(()=>!document.querySelector('[data-seq="wavMix"]').disabled);
+ assert.equal(studioWAV.length,electroWAV.length);assert(rmsPCM(studioWAV,.58,.80)>.001);assert(rmsPCM(electroWAV,.58,.80)>.001);
+ assert(rmsPCM(studioWAV,.08,.20)<.0001);assert(rmsPCM(electroWAV,.08,.20)<.0001);
+ assert.notDeepEqual(studioWAV.subarray(44+Math.floor(.6*44100)*4,44+Math.floor(.7*44100)*4),electroWAV.subarray(44+Math.floor(.6*44100)*4,44+Math.floor(.7*44100)*4));
+ await p.locator('[data-tab="Mixer"]').click();await p.locator('#drumKit').selectOption('electro');await p.locator('[data-tab="Sequencer"]').click();await p.locator('[data-seq-track="15"]').click();
  // Step entry via actual keyboard, then persist on reload.
  await p.locator('[data-seq="arm"]').click();await p.keyboard.down('a');await p.waitForTimeout(80);await p.keyboard.up('a');assert((await p.locator('#seqStatus').innerText()).includes('5 notes'));await p.locator('[data-seq="arm"]').click();
  await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('[data-tab="Sequencer"]').click();assert((await p.locator('#seqStatus').innerText()).includes('5 notes'));
- assert(await p.evaluate(async()=>{const keys=await caches.keys(),k=keys.find(x=>x.includes('gozie-keyboard:')&&x.endsWith('v10'));if(!k)return false;const c=await caches.open(k);return !!(await c.match('./src/sequencer-ui.js?v=10'))}));
+ assert(await p.evaluate(async()=>{const keys=await caches.keys(),k=keys.find(x=>x.includes('gozie-keyboard:')&&x.endsWith('v11'));if(!k)return false;const c=await caches.open(k);return !!(await c.match('./src/sequencer-ui.js?v=11'))&&!!(await c.match('./src/drums.js?v=11'))}));
  // Full project backup must work in a separate fresh context, not just reload.
  await p.locator('[data-tab="Settings"]').click();await p.locator('#playlistName').fill('QA Set');await p.locator('[data-act="playlistAdd"]').click();
  const backupEvent=p.waitForEvent('download');await p.locator('[data-act="projectExport"]').click();const backup=await backupEvent;
  const path=await backup.path(),fs=await import('node:fs/promises'),archive=JSON.parse(await fs.readFile(path,'utf8'));
- assert.equal(archive.version,2);assert.equal(archive.songs.length,1);assert.equal(archive.playlist[0].name,'QA Set');assert.equal(archive.settings.patchBank[0].name,'QA Original Voice');assert(archive.registrations[0]);assert.equal(archive.chordBanks[0].length,5);assert.equal(archive.chordBanks[1][0].steps,4);assert.equal(archive.chordBanks[1][1].variation,2);assert.equal(archive.settings.pads.banks[1][0].name,'QA Pad');assert.equal(archive.sequencer.song.events.length,5);assert.equal(archive.sequencer.library[0].events.length,4);assert.equal(archive.sequencer.song.tempos.length,2);
+ assert.equal(archive.version,2);assert.equal(archive.songs.length,1);assert.equal(archive.playlist[0].name,'QA Set');assert.equal(archive.settings.patchBank[0].name,'QA Original Voice');assert(archive.registrations[0]);assert.equal(archive.chordBanks[0].length,5);assert.equal(archive.chordBanks[1][0].steps,4);assert.equal(archive.chordBanks[1][1].variation,2);assert.equal(archive.settings.pads.banks[1][0].name,'QA Pad');assert.equal(archive.settings.drumKit.kit,'electro');assert.equal(archive.settings.drumKit.edits[36].tune,-5.5);assert.equal(archive.registrations[1].drumKit.edits[36].level,.75);assert.equal(archive.sequencer.song.events.length,5);assert.equal(archive.sequencer.library[0].events.length,4);assert.equal(archive.sequencer.song.tempos.length,2);
  const clean=await browser.newContext({viewport:{width:1280,height:900}}),r=await clean.newPage();r.on('pageerror',e=>errors.push(e.message));await r.goto(base);await r.locator('#splash').waitFor({state:'hidden'});await r.locator('[data-tab="Settings"]').click();r.on('dialog',d=>d.accept());await r.locator('#projectImport').setInputFiles(path);await r.getByText('Full project restored',{exact:true}).waitFor();assert(await r.getByText('QA Set',{exact:true}).isVisible());
+ await r.locator('[data-tab="Mixer"]').click();assert.equal(await r.locator('#drumKit').inputValue(),'electro');assert.equal(await r.locator('[data-drum="tune"]').inputValue(),'-5.5');
  await r.locator('[data-tab="Recorder"]').click();assert.equal(await r.locator('[data-song="0"]').count(),1);
  await r.locator('[data-tab="Voice Lab"]').click();assert.equal(await r.locator('[data-patch-load="0"]').count(),1);
  await r.locator('[data-tab="Chord Looper"]').click();assert((await r.locator('[data-bank="0"]').getAttribute('class')).includes('active'));assert(!(await r.locator('[data-reg="0"]').getAttribute('aria-label')).includes('empty'));

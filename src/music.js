@@ -1,3 +1,4 @@
+import {defaultDrumSetup} from './drums.js?v=11';
 export const NOTE_NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 export const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -47,7 +48,7 @@ export const STYLES=[
 ].map((s,id)=>({...s,id}));
 export const PARTS=['Right 1','Right 2','Right 3','Left','Drums','Bass','Chords','Pad','Phrase','Metronome'];
 export const defaultParts=()=>PARTS.map((name,i)=>({name,voice:[0,15,6,9,0,12,9,24,20,0][i],enabled:[true,false,false,true,true,true,true,true,true,true][i],volume:[.8,.53,.52,.65,.8,.65,.53,.36,.35,.45][i],pan:0,octave:0,muted:false,solo:false}));
-export const defaultState=()=>({parts:defaultParts(),style:0,tempo:108,variation:0,master:.68,reverb:.23,delay:.07,transpose:0,octave:0,tune:440,split:60,splitEnabled:true,acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
+export const defaultState=()=>({parts:defaultParts(),drumKit:defaultDrumSetup(),style:0,tempo:108,variation:0,master:.68,reverb:.23,delay:.07,transpose:0,octave:0,tune:440,split:60,splitEnabled:true,acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
 export function patternEvents(style,step,variation,chord,section='main',custom={},sectionBar=0){
  const length=style.beats*4,start=step%length,ev=[];
  const isIntro=section.startsWith('intro'),isEnd=section.startsWith('ending'),type=Number(section.at(-1))||1;

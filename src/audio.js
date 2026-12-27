@@ -1,16 +1,17 @@
-import {VOICES,frequency,clamp} from './music.js?v=10';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=10';
+import {VOICES,frequency,clamp} from './music.js?v=11';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=11';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=11';
 export class Synth{
- constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.parts=[]}
+ constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[]}
  async init(state,offlineContext=null){
   if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();this.limiter=c.createDynamicsCompressor();this.limiter.threshold.value=-15;this.limiter.ratio.value=5;this.master.connect(this.limiter);this.limiter.connect(c.destination);if(!this.offline){this.capture=c.createMediaStreamDestination();this.limiter.connect(this.capture);}
    this.reverb=c.createConvolver();const len=c.sampleRate*1.7,buffer=c.createBuffer(2,len,c.sampleRate);for(let k=0;k<2;k++){let d=buffer.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.7)*.4}this.reverb.buffer=buffer;this.wet=c.createGain();this.reverb.connect(this.wet).connect(this.master);
    this.delay=c.createDelay(1);this.delay.delayTime.value=.27;this.feedback=c.createGain();this.feedback.gain.value=.25;this.delay.connect(this.feedback).connect(this.delay);this.delayWet=c.createGain();this.delay.connect(this.delayWet).connect(this.master);
    for(let i=0;i<26;i++){const gain=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();const low=c.createBiquadFilter(),mid=c.createBiquadFilter(),high=c.createBiquadFilter(),rev=c.createGain(),del=c.createGain();low.type='lowshelf';low.frequency.value=180;mid.type='peaking';mid.frequency.value=1000;mid.Q.value=.85;high.type='highshelf';high.frequency.value=4200;gain.connect(low).connect(mid).connect(high).connect(pan);pan.connect(this.master);pan.connect(rev).connect(this.reverb);pan.connect(del).connect(this.delay);this.parts.push({gain,pan,low,mid,high,rev,del});}
-   const noise=c.createBuffer(1,c.sampleRate,c.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=noise;for(let i=10;i<26;i++)this.parts[i].gain.gain.value=0}
+   for(let i=10;i<26;i++)this.parts[i].gain.gain.value=0}
   if(!this.offline&&this.ctx.state!=='running')await this.ctx.resume();this.update(state);return this.ctx
  }
- update(s){if(!this.ctx)return;const t=this.ctx.currentTime;this.master.gain.setTargetAtTime(s.master*.8,t,.015);this.wet.gain.setTargetAtTime(s.reverb*.55,t,.025);this.delayWet.gain.setTargetAtTime(s.delay*.45,t,.025);const solo=s.parts.some(p=>p.solo);s.parts.forEach((p,i)=>{const a=this.parts[i];a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)})}
+ update(s){this.drumSetup=normalizeDrumSetup(s.drumKit);if(!this.ctx)return;const t=this.ctx.currentTime;this.master.gain.setTargetAtTime(s.master*.8,t,.015);this.wet.gain.setTargetAtTime(s.reverb*.55,t,.025);this.delayWet.gain.setTargetAtTime(s.delay*.45,t,.025);const solo=s.parts.some(p=>p.solo);s.parts.forEach((p,i)=>{const a=this.parts[i];a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)})}
  mix(a,p,t){const m=resolveMix(p.mix);for(const k of ['low','mid','high'])a[k].gain.setTargetAtTime(m[k],t,.025);a.rev.gain.setTargetAtTime(m.reverbSend,t,.025);a.del.gain.setTargetAtTime(m.delaySend,t,.025)}
  note(part,n,velocity,s,{when,duration,id,voice,group='live'}={}){
   if(!this.ctx||this.ctx.state==='closed')return;const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),p=s.parts[part];if(!p?.enabled||p.muted||((part<10?s.parts.slice(0,10):s.parts.slice(10)).some(x=>x.solo)&&!p.solo))return;const v=resolvePatch(voice??p.voice,voice==null?p.patch:undefined),gain=c.createGain(),filter=c.createBiquadFilter();if(!this.offline&&this.all.size>96){const oldest=this.all.values().next().value;this.release(oldest,.04)}
@@ -39,7 +40,22 @@ export class Synth{
  updateSong(tracks){if(!this.ctx)return;const t=this.ctx.currentTime,solo=tracks.some(p=>p.solo);tracks.forEach((p,i)=>{const a=this.parts[10+i];if(!a)return;a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)})}
  stopGroup(group){if(!this.ctx)return;const t=this.ctx.currentTime;for(const o of [...this.all]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);for(const n of o.nodes){try{n.stop(t+.025)}catch{}}}catch{}this.notes.delete(o.key);this.all.delete(o);setTimeout(()=>{try{o.gain.disconnect();o.filter?.disconnect()}catch{}},40)}for(const o of [...this.drums]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);o.source.stop(t+.02)}catch{}this.drums.delete(o)}}
  panic(){this.stopGroup()}
- drum(n,velocity,when,duration=.14,part=4,group='live'){if(!this.ctx)return;const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),g=c.createGain();g.connect(this.parts[part].gain);g.gain.setValueAtTime(Math.max(.001,velocity*.45),t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-  let src;if(n===36||n===35){src=c.createOscillator();src.frequency.setValueAtTime(140,t);src.frequency.exponentialRampToValueAtTime(42,t+.11);src.connect(g)}else{src=c.createBufferSource();src.buffer=this.noise;const filter=c.createBiquadFilter();filter.type=n===42||n===49||n===44||n===46?'highpass':'bandpass';filter.frequency.value=n===42?7200:n===49?4500:n===46?6000:1700;filter.Q.value=.9;src.connect(filter).connect(g)}const o={gain:g,source:src,group};this.drums.add(o);src.start(t);src.stop(t+duration+.02);src.onended=()=>{this.drums.delete(o);g.disconnect()}}
+ drum(n,velocity,when,duration=.14,part=4,group='live'){
+  if(!this.ctx||!this.parts[part])return;
+  const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),note=mapDrumNote(n),setup=this.drumSetup,edit=drumEdit(setup,note);
+  const vol=clamp(Number.isFinite(velocity)?velocity:0,0,1)*edit.level;
+  if(vol<=0)return;
+  const key=setup.kit+':'+note;let buffer=this.drumBuffers.get(key);
+  if(!buffer){const pcm=makeDrumPCM(note,setup.kit,c.sampleRate);buffer=c.createBuffer(1,pcm.length,c.sampleRate);buffer.copyToChannel(pcm,0);if(this.drumBuffers.size>=64)this.drumBuffers.delete(this.drumBuffers.keys().next().value);this.drumBuffers.set(key,buffer)}
+  // One-shot tails retain natural decay, independent of MIDI held-note length.
+  // A pedal/closed/open hi-hat chokes a preceding open hat in its own track.
+  if([42,44,46].includes(note))for(const o of this.drums){if(o.note===46&&o.part===part&&o.group===group&&o.when<=t){
+   try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setTargetAtTime(.00001,t,.006);o.source.stop(t+.03)}catch{}
+  }}
+  const g=c.createGain(),src=c.createBufferSource();src.buffer=buffer;src.playbackRate.value=2**(edit.tune/12);
+  g.gain.setValueAtTime(vol*.44,t);src.connect(g).connect(this.parts[part].gain);
+  const o={gain:g,source:src,group,note,part,when:t};this.drums.add(o);
+  src.onended=()=>{this.drums.delete(o);try{src.disconnect();g.disconnect()}catch{}};src.start(t);
+ }
  click(when,accent){if(!this.ctx)return;const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.value=accent?1100:780;g.gain.setValueAtTime(.12,when);g.gain.exponentialRampToValueAtTime(.0001,when+.06);o.connect(g).connect(this.parts[9].gain);o.start(when);o.stop(when+.07)}
 }
