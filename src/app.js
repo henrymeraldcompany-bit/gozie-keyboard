@@ -1,9 +1,9 @@
-import {Synth} from './audio.js?v=7';
-import {VOICES,STYLES,PARTS,NOTE_NAMES,NOTES,CHORD_TYPES,defaultState,makeChord,detectChord,patternEvents,exportMIDI,noteName,clamp} from './music.js?v=7';
+import {Synth} from './audio.js?v=8';
+import {VOICES,STYLES,PARTS,NOTE_NAMES,NOTES,CHORD_TYPES,defaultState,makeChord,detectChord,patternEvents,exportMIDI,noteName,clamp} from './music.js?v=8';
 
-import {MODELS,WAVES,PATCH_PARAMS,MIX_PARAMS,resolvePatch,resolveMix,normalizePatchBank} from './voice-editor.js?v=7';
-import {openProjectStore,validateProject} from './project.js?v=7';
-import {createSequencer} from './sequencer-ui.js?v=7';
+import {MODELS,WAVES,PATCH_PARAMS,MIX_PARAMS,resolvePatch,resolveMix,normalizePatchBank} from './voice-editor.js?v=8';
+import {openProjectStore,validateProject} from './project.js?v=8';
+import {createSequencer} from './sequencer-ui.js?v=8';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const projectStore=await openProjectStore(),saved=projectStore.project;
 let state=saved.settings,registrations=saved.registrations,songs=saved.songs,chordBanks=saved.chordBanks,playlist=saved.playlist,importing=false,saveRevision=0;
@@ -120,5 +120,5 @@ const pointerMap=new Map();$('keyboard').addEventListener('pointerdown',e=>{cons
 const pcKeys='awsedftgyhujkolp;';document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;let i=pcKeys.indexOf(e.key.toLowerCase());if(i>=0){e.preventDefault();void press(60+i,'pc:'+e.code,.82)}if(e.code==='Escape'){stopArranger();seq.pause();panic()}});document.addEventListener('keyup',e=>release('pc:'+e.code));window.addEventListener('blur',()=>{for(const k of held.keys())release(k);releaseSustain();pointerMap.clear()});
 $('sections').innerHTML=['intro1','intro2','intro3','main0','main1','main2','main3','fill','break','ending1','ending2','ending3'].map((s,i)=>'<button data-section="'+s+'">'+(['INTRO I','INTRO II','INTRO III','MAIN A','MAIN B','MAIN C','MAIN D','FILL','BREAK','END I','END II','END III'][i])+'</button>').join('');
 drawKeyboard();renderScreen();if(projectStore.warning)toast(projectStore.warning);setTimeout(()=>{$('splash').classList.add('hide');setTimeout(()=>$('splash')?.remove(),350)},950);
-async function checkOffline(){const controller=navigator.serviceWorker.controller;if(!controller){$('offline').textContent='Preparing offline';return}const channel=new MessageChannel();let timeout;const ready=await new Promise(resolve=>{channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(e.data?.ready===true&&e.data?.version===7)};timeout=setTimeout(()=>resolve(false),2500);controller.postMessage({type:'CHECK_OFFLINE',version:7},[channel.port2])});channel.port1.close();$('offline').classList.toggle('ready',ready);$('offline').textContent=ready?'Offline ready':'Offline not ready'}
+async function checkOffline(){const controller=navigator.serviceWorker.controller;if(!controller){$('offline').textContent='Preparing offline';return}const channel=new MessageChannel();let timeout;const ready=await new Promise(resolve=>{channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(e.data?.ready===true&&e.data?.version===8)};timeout=setTimeout(()=>resolve(false),2500);controller.postMessage({type:'CHECK_OFFLINE',version:8},[channel.port2])});channel.port1.close();$('offline').classList.toggle('ready',ready);$('offline').textContent=ready?'Offline ready':'Offline not ready'}
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('controllerchange',checkOffline);navigator.serviceWorker.register('./sw.js').then(()=>checkOffline()).catch(()=>{$('offline').textContent='Online only'});window.addEventListener('online',checkOffline);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkOffline()})}else $('offline').textContent='Online only';

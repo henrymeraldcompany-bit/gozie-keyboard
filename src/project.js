@@ -1,6 +1,6 @@
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=7';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=7';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=7';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=8';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=8';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=8';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
