@@ -1,6 +1,7 @@
 // GOZIE local user-style files, independent from manufacturer/OEM formats.
 // Entries contain only arranger rhythm triggers and original app parameters.
-import {LEGACY_TRACKS,STYLE_TRACKS,normalizeCustomStyles} from './style-creator.js?v=20';
+import {LEGACY_TRACKS,STYLE_TRACKS,normalizeCustomStyles} from './style-creator.js?v=21';
+import {normalizeOTSBank,resolvedOTS,factoryOTS} from './ots.js?v=21';
 export const USER_STYLE_LIMIT=32,STYLE_FILE_FORMAT='gozie-user-style';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
@@ -14,14 +15,14 @@ function tracks(raw,beats){
 }
 export function validateUserStyle(raw,factories){
  if(!object(raw)||!idValid(raw.id)||!int(raw.sourceFactory,0,factories.length-1)||!int(raw.tempo,20,300)||![3,4].includes(raw.beats)||!num(raw.swing,.5,.75)||!int(raw.variation,0,3)||!num(raw.dynamics,0,1))throw Error('Invalid user style');
- const allowed=['id','name','sourceFactory','tempo','beats','swing','variation','dynamics','base','custom'];
+ const allowed=['id','name','sourceFactory','tempo','beats','swing','variation','dynamics','base','custom','ots'];
  if(Object.keys(raw).some(k=>!allowed.includes(k)))throw Error('Unknown user style field');
  const base=tracks(raw.base,raw.beats),style={id:raw.sourceFactory,beats:raw.beats,...base};
  if(!object(raw.custom)||!object(raw.custom.base)||!object(raw.custom.sections))throw Error('Invalid user style section patterns');
  // GOZIE-specific style creator validation is reused on the draft's meter.
  const styles=[];styles[raw.sourceFactory]=style;
  const custom=normalizeCustomStyles({[raw.sourceFactory]:raw.custom},styles)[raw.sourceFactory];
- return {id:raw.id,name:nameValid(raw.name),sourceFactory:raw.sourceFactory,tempo:raw.tempo,beats:raw.beats,swing:raw.swing,variation:raw.variation,dynamics:raw.dynamics,base,custom};
+ return {id:raw.id,name:nameValid(raw.name),sourceFactory:raw.sourceFactory,tempo:raw.tempo,beats:raw.beats,swing:raw.swing,variation:raw.variation,dynamics:raw.dynamics,base,custom,...(Object.hasOwn(raw,'ots')?{ots:normalizeOTSBank(raw.ots).map((slot,i)=>slot??factoryOTS(raw.sourceFactory,i))}:{})};
 }
 export function normalizeUserStyles(raw,factories){
  if(!Array.isArray(raw)||raw.length>USER_STYLE_LIMIT)throw Error('Invalid user style library');
@@ -33,17 +34,17 @@ export function runtimeStyle(s){
  return {id:s.sourceFactory,name:s.name,genre:'User',tempo:s.tempo,beats:s.beats,swing:s.swing===.5?undefined:s.swing,...clone(s.base)};
 }
 export function snapshotUserStyle(state,factories,id,name){
- if(state.userStyle){return validateUserStyle({...clone(state.userStyle),id,name,tempo:state.tempo,variation:state.variation,dynamics:state.dynamics},factories)}
+ if(state.userStyle){return validateUserStyle({...clone(state.userStyle),id,name,tempo:state.tempo,variation:state.variation,dynamics:state.dynamics,...(state.userStyle.ots||id!==state.userStyle.id?{ots:resolvedOTS(state)}:{})},factories)}
  const source=factories[state.style];if(!source)throw Error('Invalid source style');
  const entry=normalizeCustomStyles({[source.id]:state.custom?.[source.id]||{}},factories)[source.id];
  // A legacy base override is flattened into the new independent rhythm, while
  // untouched factory behavior and fully edited section triggers stay exact.
  const base=Object.fromEntries(LEGACY_TRACKS.map(k=>[k,[...(entry.base[k]??source[k])]]));
- return validateUserStyle({id,name,sourceFactory:source.id,tempo:state.tempo,beats:source.beats,swing:source.swing??.5,variation:state.variation,dynamics:state.dynamics,base,custom:{base:{},sections:clone(entry.sections)}},factories);
+ return validateUserStyle({id,name,sourceFactory:source.id,tempo:state.tempo,beats:source.beats,swing:source.swing??.5,variation:state.variation,dynamics:state.dynamics,base,custom:{base:{},sections:clone(entry.sections)},ots:resolvedOTS(state)},factories);
 }
 export function recallUserStyle(state,entry,factories){
  const s=validateUserStyle(entry,factories);
- return {...state,userStyle:clone(s),style:s.sourceFactory,tempo:s.tempo,variation:s.variation,dynamics:s.dynamics};
+ return {...state,otsSnapshot:null,userStyle:clone(s),style:s.sourceFactory,tempo:s.tempo,variation:s.variation,dynamics:s.dynamics};
 }
 export function insertUserStyle(library,entry,factories){
  if(library.length>=USER_STYLE_LIMIT)throw Error('User style library is full');

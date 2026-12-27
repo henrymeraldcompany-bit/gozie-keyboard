@@ -1,8 +1,8 @@
-import {defaultDrumSetup} from './drums.js?v=20';
-import {defaultMidiPrefs} from './midi-routing.js?v=20';
-import {defaultVocalPrefs} from './vocal.js?v=20';
-import {defaultScale} from './scale-tuning.js?v=20';
-import {defaultDeckPrefs} from './audio-decks.js?v=20';
+import {defaultDrumSetup} from './drums.js?v=21';
+import {defaultMidiPrefs} from './midi-routing.js?v=21';
+import {defaultVocalPrefs} from './vocal.js?v=21';
+import {defaultScale} from './scale-tuning.js?v=21';
+import {defaultDeckPrefs} from './audio-decks.js?v=21';
 export const NOTE_NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 export const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -52,12 +52,24 @@ export const STYLES=[
  {name:'Slow Waltz',genre:'Ballroom',tempo:92,beats:3,kick:[0],snare:[4,8],hat:[0,4,8],bass:[0],chord:[4,8]},
  {name:'Dance Floor',genre:'Dance',tempo:126,beats:4,kick:[0,4,8,12],snare:[4,12],hat:[2,6,10,14],bass:[2,6,10,14],chord:[0,4,8,12]},
  {name:'Reggae Pocket',genre:'World',tempo:82,beats:4,kick:[4,12],snare:[4,12],hat:[0,2,4,6,8,10,12,14],bass:[0,3,8,14],chord:[2,6,10,14]},
- {name:'Acoustic Folk',genre:'Acoustic',tempo:96,beats:4,kick:[0,8],snare:[4,12],hat:[2,6,10,14],bass:[0,8],chord:[0,2,4,6,8,10,12,14]}
+ {name:'Acoustic Folk',genre:'Acoustic',tempo:96,beats:4,kick:[0,8],snare:[4,12],hat:[2,6,10,14],bass:[0,8],chord:[0,2,4,6,8,10,12,14]},
+ {name:'Afro 12 Pulse',genre:'African',tempo:118,beats:3,kick:[0,5,8,10],snare:[3,7,11],hat:[0,2,3,5,6,8,9,11],bass:[0,2,5,8,10],chord:[3,7,9]},
+ {name:'Palm Wine Pocket',genre:'African',tempo:102,beats:4,kick:[0,7,10,14],snare:[4,11,12],hat:[1,3,6,8,11,13,15],bass:[0,3,5,8,10,13],chord:[2,5,7,10,15]},
+ {name:'Broken Beat',genre:'Dance',tempo:132,beats:4,kick:[0,2,7,10,13],snare:[4,12,15],hat:[2,3,6,9,11,14,15],bass:[0,2,7,10,13,15],chord:[1,6,11,14]},
+ {name:'Deep House',genre:'Dance',tempo:120,beats:4,kick:[0,4,8,12],snare:[4,12,14],hat:[2,3,6,7,10,11,14,15],bass:[3,6,11,14],chord:[2,6,10,13]},
+ {name:'Neo Soul',genre:'Soul',tempo:76,beats:4,swing:.56,kick:[0,5,10,15],snare:[4,12],hat:[0,3,5,7,8,11,13,15],bass:[0,3,5,10,13],chord:[1,4,7,9,12,15]},
+ {name:'Gospel Shuffle',genre:'Gospel',tempo:118,beats:4,swing:.67,kick:[0,5,8,13],snare:[4,7,12],hat:[0,2,4,6,8,10,12,14],bass:[0,2,4,7,8,10,12,15],chord:[2,6,10,14]},
+ {name:'Bossa Breeze',genre:'Latin',tempo:112,beats:4,kick:[0,6,8,14],snare:[3,6,10,13],hat:[0,2,4,6,8,10,12,14],bass:[0,6,8,14],chord:[0,3,6,10,13]},
+ {name:'Clave Motion',genre:'Latin',tempo:124,beats:4,kick:[0,7,8,15],snare:[2,5,10,12,15],hat:[1,3,5,7,9,11,13,15],bass:[3,6,10,14],chord:[0,3,7,10,12]},
+ {name:'Three Beat Swing',genre:'Jazz',tempo:144,beats:3,swing:.67,kick:[0,8],snare:[4,9],hat:[0,2,4,6,8,10],bass:[0,4,8],chord:[2,6,10]},
+ {name:'Acoustic Brush Waltz',genre:'Ballroom',tempo:78,beats:3,kick:[0,10],snare:[4,8,11],hat:[0,3,4,7,8,10],bass:[0,7],chord:[4,6,8]},
+ {name:'Steel String March',genre:'Acoustic',tempo:109,beats:4,kick:[0,8,11],snare:[2,4,6,10,12,14],hat:[0,2,4,6,8,10,12,14],bass:[0,4,8,12],chord:[2,4,6,10,12,14]},
+ {name:'Ambient Half Time',genre:'Pop',tempo:66,beats:4,kick:[0,9,14],snare:[8,15],hat:[3,6,11,14],bass:[0,6,9,14],chord:[0,5,10]}
 ].map((s,id)=>({...s,id}));
 export const PARTS=['Right 1','Right 2','Right 3','Left','Drums','Bass','Chords','Pad','Phrase','Metronome'];
 export const defaultParts=()=>PARTS.map((name,i)=>({name,voice:[0,15,6,9,0,12,9,24,20,0][i],enabled:[true,false,false,true,true,true,true,true,true,true][i],volume:[.8,.53,.52,.65,.8,.65,.53,.36,.35,.45][i],pan:0,octave:0,muted:false,solo:false}));
-export const defaultState=()=>({parts:defaultParts(),drumKit:defaultDrumSetup(),midiPrefs:defaultMidiPrefs(),vocalPrefs:defaultVocalPrefs(),style:0,userStyle:null,tempo:108,variation:0,master:.68,reverb:.23,delay:.07,transpose:0,octave:0,tune:440,scale:defaultScale(),scaleBank:[],deckPrefs:defaultDeckPrefs(),split:60,splitEnabled:true,acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
-export {patternEvents} from './style-creator.js?v=20';
+export const defaultState=()=>({parts:defaultParts(),drumKit:defaultDrumSetup(),midiPrefs:defaultMidiPrefs(),vocalPrefs:defaultVocalPrefs(),style:0,userStyle:null,tempo:108,variation:0,master:.68,reverb:.23,delay:.07,transpose:0,octave:0,tune:440,scale:defaultScale(),scaleBank:[],otsOverrides:{},otsSnapshot:null,otsLink:false,deckPrefs:defaultDeckPrefs(),split:60,splitEnabled:true,acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
+export {patternEvents} from './style-creator.js?v=21';
 export const vlq=n=>{let out=[n&127];while((n>>>=7))out.unshift((n&127)|128);return out};
 export function exportMIDI(events,tempo=120){
  const e=[];for(const n of events){const tick=Math.max(0,Math.round(n.start*tempo/60*480)),end=Math.max(tick+1,Math.round((n.start+n.duration)*tempo/60*480)),ch=clamp(n.channel??0,0,15);e.push({t:tick,b:[0x90+ch,clamp(n.note,0,127),clamp(Math.round(n.velocity*127),1,127)]},{t:end,b:[0x80+ch,clamp(n.note,0,127),0]})}
