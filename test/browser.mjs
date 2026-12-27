@@ -262,7 +262,10 @@ try{
  });
  assert(v18_spectra.models.every(x=>x.level>.001&&x.tail<.0005),'non-silent voices and silent release '+JSON.stringify(v18_spectra));
  assert(v18_spectra.models[1].inharmonic>v18_spectra.models[0].inharmonic*3,'metal inharmonic mode differs from dulcimer '+JSON.stringify(v18_spectra));
- assert(v18_spectra.models[4].third>v18_spectra.models[5].third*1.15,'clarinet odd harmonic differs from double reed '+JSON.stringify(v18_spectra));
+ // Clarinet-like stopped pipe suppresses even harmonics. Double reed has strong even AND odd harmonics.
+ // Compare their actual third/second amplitude ratios, not third harmonic alone.
+ const [clarinetPCM,doubleReedPCM]=v18_spectra.models.slice(4);
+ assert(clarinetPCM.third>.2&&doubleReedPCM.third>.2&&clarinetPCM.second<.15&&doubleReedPCM.second>.4&&clarinetPCM.third/Math.max(.001,clarinetPCM.second)>4*doubleReedPCM.third/Math.max(.001,doubleReedPCM.second),'clarinet odd/even harmonic contrast differs from double reed '+JSON.stringify(v18_spectra));
  assert(v18_spectra.hard.third>v18_spectra.soft.third*1.05,'velocity alters spectrum '+JSON.stringify(v18_spectra));
  await v18_voicePage.locator('[data-tab="Voice Lab"]').click();await v18_voicePage.locator('#labVoice').selectOption('40');assert.equal(await v18_voicePage.locator('#labModel').inputValue(),'rotary');await v18_voicePage.locator('[data-patch="rotaryRate"]').evaluate(el=>{el.value='4.2';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await v18_voicePage.locator('[data-act="patchPreview"]').click();await v18_voicePage.locator('#patchName').fill('Original Rotary');await v18_voicePage.locator('[data-act="patchSave"]').click();assert.equal(await v18_voicePage.locator('[data-patch-load]').count(),1);
