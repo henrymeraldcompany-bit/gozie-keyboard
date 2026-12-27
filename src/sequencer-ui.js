@@ -1,13 +1,14 @@
-import {VOICES,noteName,clamp} from './music.js?v=4';
-import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=4';
+import {VOICES,noteName,clamp} from './music.js?v=5';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=5';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';
-const key='gozie-sequencer-v1';
-export function createSequencer({synth,getState,enableAudio,notify,redraw,download}){
+export function createSequencer({synth,getState,enableAudio,notify,redraw,download,initial,onChange}){
  let song=newSong(),library=[],channel=0,cursor=0,bar=0,pitch=60,length=PPQ/4,velocity=90,armed=false,selected=null,playing=false,loading=false,generation=0,timer=null,startedAudio=0,startedSong=0,timeline=tempoTimeline(song.tempos),events=[],eventIndex=0,nextId=1,element=null;
- try{const raw=JSON.parse(localStorage.getItem(key)||'null');if(raw){song=sanitizeSong(raw.song);library=(raw.library||[]).slice(0,8).map(sanitizeSong);nextId=song.events.length+1}}catch{}
- function persist(){try{localStorage.setItem(key,JSON.stringify({song,library}))}catch{notify('Song storage full. Export MIDI or project before closing.');return false}return true}
+ if(initial){song=sanitizeSong(initial.song);library=initial.library.map(sanitizeSong);nextId=song.events.length+1}
+ function snapshot(){return {song,library}}
+ function restore(value){pause();song=sanitizeSong(value.song);library=value.library.map(sanitizeSong);nextId=song.events.length+1;cursor=0;bar=0;channel=0;armed=false;selected=null;refresh()}
+ function persist(){onChange?.()}
  const root=()=>element?.isConnected?element:null;
  function refresh(){redraw()}
  function currentTick(){if(!playing)return cursor;return clamp(secondsToTick(startedSong+Math.max(0,synth.ctx.currentTime-startedAudio),timeline),0,songDuration(song))}
@@ -79,5 +80,5 @@ export function createSequencer({synth,getState,enableAudio,notify,redraw,downlo
  }
  function bind(el){element=el;el.onclick=handleClick;el.onchange=handleChange;el.oninput=e=>{const d=e.target.dataset.seqParam;if(!d)return;e.stopPropagation();const [param,index]=d.split(':');song.tracks[Number(index)][param]=Number(e.target.value);synth.updateSong(song.tracks);persist()};status()}
  function unbind(el){if(element===el)element=null;el.onclick=null;el.onchange=null;el.oninput=null}
- return {render,bind,unbind,stepRecord,loadRecording,stop,pause,get playing(){return playing},get armed(){return armed}};
+ return {render,bind,unbind,stepRecord,loadRecording,stop,pause,snapshot,restore,get playing(){return playing},get armed(){return armed}};
 }

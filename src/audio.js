@@ -1,5 +1,5 @@
-import {VOICES,frequency,clamp} from './music.js?v=4';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=4';
+import {VOICES,frequency,clamp} from './music.js?v=5';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=5';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.parts=[]}
  async init(state){
