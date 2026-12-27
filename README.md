@@ -10,7 +10,7 @@ Open the GitHub Pages app, tap Enable sound, then play the touch keyboard, compu
 
 Benchmark: [Genos2 overview](https://usa.yamaha.com/musical-instruments/keyboards/products/arranger-workstations/genos2/) and [official specifications](https://usa.yamaha.com/musical-instruments/keyboards/products/arranger-workstations/genos2/specs.html). The independent app has **not** achieved complete parity. Every milestone must implement and test real behavior; placeholders do not count.
 
-| Area | 0.2 implementation | Remaining to approximate the flagship |
+| Area | 0.3 implementation | Remaining to approximate the flagship |
 |---|---|---|
 | Touch interface | Responsive workstation, mobile keybed before controls with sticky position, animated splash, 36/61/88-key ranges, glissando, QWERTY, polyphonic touch | Landscape compact mode, accessible performance shortcuts and detailed help |
 | Voice generation | 32 original oscillator/FM voices, separate right 1/2/3 and left parts, ADSR models | Large licensed multisample library, round-robin, velocity layers, editable envelopes/filters, true FM algorithms, articulation, expansion memory, realistic percussion |
@@ -19,10 +19,10 @@ Benchmark: [Genos2 overview](https://usa.yamaha.com/musical-instruments/keyboard
 | Mixer | Ten channels, mute, solo, level, stereo pan, master volume, synthesized reverb and delay | Per-channel EQ, compressor, inserts, routing, DSP, master effects and multiple outputs |
 | Chord Looper | Editable 32-chord sequence, realtime chord capture, per-bar playback, eight stored slots | Accurate recording of chord timing and sections, step-resolution editing, unlimited portable banks |
 | Multi Pads | Four original triggered arpeggio/strum/percussion patterns | More banks, chord sync, repeat/stop, audio link and pad creator |
-| Song recording | Realtime note recording for keyboard and backing, saved songs, MIDI export, playback, browser-format audio capture and local audio playback | MIDI import, 16-track sequencer with step recording/punch/quantization, tempo map, mixer per song, WAV/MP3 support, lyrics/score, dual song playback |
-| Registration/playlist | Ten setup slots, named playlist, recall, project export, settings import | Bank files, freeze filters, registration sequencing, portable songs and chord banks import validation |
+| Song recording | Realtime note recording for keyboard and backing, editable recorded songs, SMF formats 0/1 import and format 1 export, independent 16-channel sequencer with tempo map, step entry/recording, note edits, quantization, track voice/mute/solo/volume/pan, playback/seek/pause, saved sequence copies, browser-format audio capture and local audio playback | Advanced MIDI controllers/automation, punch-in/out, multi-track audio export, WAV/MP3 support, lyrics/score, dual song playback |
+| Registration/playlist | Ten setup slots, named playlist, recall, project export, settings import, portable sequence files | Bank files, freeze filters, registration sequencing, portable songs and chord banks import validation |
 | Media and mic | Local audio playback; no microphone access | Mic input, safe monitoring, vocal harmony/vocoder, lyrics/score/external display web mode, USB multi-track export |
-| Connectivity and storage | Web MIDI input where browser supports it, local persistence, offline PWA, GitHub Pages | MIDI output, configurable mappings/clock, expansion packages, larger IndexedDB storage, real-device MIDI/latency testing |
+| Connectivity and storage | Web MIDI input where browser supports it, local persistence, versioned offline PWA assets, GitHub Pages | MIDI output, configurable mappings/clock, expansion packages, larger IndexedDB storage, real-device MIDI/latency testing |
 | Hardware equivalents | Digital sliders, controls, on-screen keys | Hardware keys/aftertouch, physical knobs, ports, HDMI, audio interface, storage and Bluetooth require appropriate external devices/browser support; not directly reproducible in a web app |
 
 Test: `npm test` for music logic. Automated browser verification via GitHub Actions before publishing. No claim of real Android MIDI peripheral or hardware equivalence until tested on actual hardware.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
+import {newSong,writeMIDI} from '../src/sequencer.js';
 const require=createRequire(import.meta.url),{chromium}=require('playwright');
 const server=spawn('python',['-m','http.server','8177','--bind','127.0.0.1'],{stdio:'ignore'});const base='http://127.0.0.1:8177';
 await new Promise(r=>setTimeout(r,650));
@@ -18,7 +19,22 @@ try{
  await p.locator('[data-tab="Style Lab"]').click();const bt=p.locator('[data-step="kick:0"]');const before=await bt.getAttribute('class');await bt.click();assert.notEqual(await bt.getAttribute('class'),before);
  await p.locator('[data-tab="Chord Looper"]').click();await p.locator('[data-act="loopAdd"]').click();assert.equal(await p.locator('[data-loopremove]').count(),5);await p.locator('[data-banksave="0"]').click();await p.locator('[data-act="loopClear"]').click();await p.locator('[data-bank="0"]').click();assert.equal(await p.locator('[data-loopremove]').count(),5);
  await p.locator('[data-tab="Mixer"]').click();await p.locator('[data-mute="1"]').click();assert((await p.locator('[data-mute="1"]').getAttribute('class')).includes('active'));await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('[data-tab="Mixer"]').click();assert((await p.locator('[data-mute="1"]').getAttribute('class')).includes('active'));
- await context.setOffline(true);await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('#sound').click();await p.keyboard.down('a');await p.waitForTimeout(150);assert(await p.evaluate(()=>{const a=window.qaAnalyser,b=new Float32Array(a.fftSize);a.getFloatTimeDomainData(b);return Math.max(...b.map(Math.abs))>.001}));await p.keyboard.up('a');await context.close();
+ // Import an original synthetic fixture on channels 1, 10 and 16, not a commercial song.
+ await p.locator('[data-tab="Sequencer"]').click();
+ const fixture=newSong('Original test notes');fixture.events=[{id:1,tick:0,length:960,note:60,velocity:100,channel:0,program:0},{id:2,tick:480,length:480,note:36,velocity:90,channel:9,program:0},{id:3,tick:240,length:720,note:67,velocity:96,channel:15,program:48}];fixture.tempos=[{tick:0,us:500000},{tick:480,us:600000}];
+ await p.locator('#seqFile').setInputFiles({name:'Original test notes.mid',mimeType:'audio/midi',buffer:Buffer.from(writeMIDI(fixture))});
+ await p.waitForFunction(()=>document.querySelector('#seqStatus')?.textContent.includes('3 notes'));
+ assert.equal(await p.locator('[data-seq-track]').count(),16);assert((await p.locator('[data-seq-track="15"]').innerText()).includes('1 notes'));
+ await p.locator('[data-seq="play"]').click();await p.waitForTimeout(200);assert(await p.evaluate(()=>{const a=window.qaAnalyser,b=new Float32Array(a.fftSize);a.getFloatTimeDomainData(b);return Math.max(...b.map(Math.abs))>.001}));
+ await p.locator('[data-seq="pause"]').click();assert((await p.locator('#seqStatus').innerText()).includes('Ready'));
+ await p.locator('[data-seq-track="15"]').click();await p.locator('#seqPitch').selectOption('72');await p.locator('[data-seq-step="5"]').click();assert((await p.locator('#seqStatus').innerText()).includes('4 notes'));
+ await p.locator('[data-seq="quantize"]').click();await p.locator('[data-seq="save"]').click();assert(await p.locator('[data-seq-open="0"]').count());
+ const seqDownload=p.waitForEvent('download');await p.locator('[data-seq="export"]').click();assert((await seqDownload).suggestedFilename().endsWith('.mid'));
+ // Step entry via actual keyboard, then persist on reload.
+ await p.locator('[data-seq="arm"]').click();await p.keyboard.down('a');await p.waitForTimeout(80);await p.keyboard.up('a');assert((await p.locator('#seqStatus').innerText()).includes('5 notes'));await p.locator('[data-seq="arm"]').click();
+ await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('[data-tab="Sequencer"]').click();assert((await p.locator('#seqStatus').innerText()).includes('5 notes'));
+ assert(await p.evaluate(async()=>{const keys=await caches.keys(),k=keys.find(x=>x.includes('gozie-keyboard:')&&x.endsWith('v3'));if(!k)return false;const c=await caches.open(k);return !!(await c.match('./src/sequencer-ui.js?v=3'))}));
+ await context.setOffline(true);await p.reload();await p.locator('#splash').waitFor({state:'hidden'});await p.locator('#sound').click();await p.keyboard.down('a');await p.waitForTimeout(150);assert(await p.evaluate(()=>{const a=window.qaAnalyser,b=new Float32Array(a.fftSize);a.getFloatTimeDomainData(b);return Math.max(...b.map(Math.abs))>.001}));await p.keyboard.up('a');await p.locator('[data-tab="Sequencer"]').click();assert((await p.locator('#seqStatus').innerText()).includes('5 notes'));await context.close();
  const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const q=await mobile.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(base);await q.locator('#splash').waitFor({state:'hidden'});assert(await q.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));assert(await q.evaluate(()=>{const key=document.querySelector('.keybed').getBoundingClientRect(),rail=document.querySelector('.rail').getBoundingClientRect();return key.top<rail.top&&key.top<innerHeight}));await q.locator('#sound').tap();await q.locator('[data-note="60"]').tap();await q.locator('[data-tab="Voices"]').tap();assert(await q.locator('[data-voice="0"]').isVisible());await q.locator('[data-tab="Performance"]').tap();await q.screenshot({path:'/tmp/gozie-keyboard-mobile.png',fullPage:true});await mobile.close();assert.deepEqual(errors,[]);
- console.log('PASS: real audio waveform, voices, styles, transport, registration recall, MIDI download, style edit, chord banks, mixer persistence, offline waveform, mobile touch/layout; no JS page errors');
+ console.log('PASS: real audio waveform, voices, styles, transport, registration recall, MIDI download, style edit, chord banks, mixer persistence, MIDI import, 16-channel waveform, step entry, sequence persistence, offline waveform, mobile touch/layout; no JS page errors');
 }finally{await browser.close();server.kill()}

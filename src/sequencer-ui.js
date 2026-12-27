@@ -1,0 +1,83 @@
+import {VOICES,noteName,clamp} from './music.js?v=3';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=3';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
+const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';
+const key='gozie-sequencer-v1';
+export function createSequencer({synth,getState,enableAudio,notify,redraw,download}){
+ let song=newSong(),library=[],channel=0,cursor=0,bar=0,pitch=60,length=PPQ/4,velocity=90,armed=false,selected=null,playing=false,loading=false,generation=0,timer=null,startedAudio=0,startedSong=0,timeline=tempoTimeline(song.tempos),events=[],eventIndex=0,nextId=1,element=null;
+ try{const raw=JSON.parse(localStorage.getItem(key)||'null');if(raw){song=sanitizeSong(raw.song);library=(raw.library||[]).slice(0,8).map(sanitizeSong);nextId=song.events.length+1}}catch{}
+ function persist(){try{localStorage.setItem(key,JSON.stringify({song,library}))}catch{notify('Song storage full. Export MIDI or project before closing.');return false}return true}
+ const root=()=>element?.isConnected?element:null;
+ function refresh(){redraw()}
+ function currentTick(){if(!playing)return cursor;return clamp(secondsToTick(startedSong+Math.max(0,synth.ctx.currentTime-startedAudio),timeline),0,songDuration(song))}
+ function status(){const r=root();if(!r)return;const a=r.querySelector('#seqStatus'),p=r.querySelector('#seqPosition'),seek=r.querySelector('#seqSeek');if(a)a.textContent=(playing?'Playing':loading?'Preparing':'Ready')+' · '+song.events.length+' notes';if(p)p.textContent='BAR '+(Math.floor(currentTick()/(PPQ*4))+1)+' · BEAT '+(Math.floor(currentTick()/PPQ)%4+1);if(seek&&document.activeElement!==seek)seek.value=Math.round(currentTick()/PPQ*4)/4}
+ function groupState(){return {...getState(),parts:[...getState().parts,...song.tracks]}}
+ function schedule(e,when,duration){
+  const part=10+e.channel,track=song.tracks[e.channel];if(track.muted||song.tracks.some(t=>t.solo)&&!track.solo)return;
+  if(e.channel===9)synth.drum(e.note,e.velocity/127,when,Math.min(.6,Math.max(.06,duration)),part,'sequencer');
+  else synth.note(part,e.note,e.velocity/127,groupState(),{when,duration,voice:track.override?track.voice:gmVoice(e.program),group:'sequencer'});
+ }
+ function tick(){
+  if(!playing)return;
+  const t=synth.ctx.currentTime,current=startedSong+Math.max(0,t-startedAudio),horizon=current+.12;
+  while(eventIndex<events.length&&events[eventIndex].start<=horizon){const e=events[eventIndex++];if(e.end<=current-.04)continue;const when=Math.max(t,startedAudio+e.start-startedSong),d=Math.max(.025,e.end-Math.max(e.start,current));schedule(e.note,when,d)}
+  if(current>=tickToSeconds(songDuration(song),timeline)+.25){stop();return}status();
+ }
+ async function play(){
+  if(playing||loading)return;const token=++generation;loading=true;status();
+  const ok=await enableAudio();if(token!==generation)return;loading=false;if(!ok){status();return}
+  synth.stopGroup('sequencer');synth.updateSong(song.tracks);timeline=tempoTimeline(song.tempos);if(cursor>=songDuration(song))cursor=0;
+  startedSong=tickToSeconds(cursor,timeline);startedAudio=synth.ctx.currentTime+.06;events=song.events.map(note=>({note,start:tickToSeconds(note.tick,timeline),end:tickToSeconds(note.tick+note.length,timeline)})).sort((a,b)=>a.start-b.start);eventIndex=0;while(eventIndex<events.length&&events[eventIndex].end<=startedSong)eventIndex++;
+  playing=true;timer=setInterval(tick,25);tick();refresh()
+ }
+ function pause(){if(playing)cursor=currentTick();generation++;loading=false;playing=false;clearInterval(timer);timer=null;synth.stopGroup('sequencer');status()}
+ function stop(){pause();cursor=0;status();refresh()}
+ function edit(){if(playing||loading)pause()}
+ function replace(s){edit();song=sanitizeSong(s);nextId=song.events.length+1;cursor=0;bar=0;selected=null;persist();refresh()}
+ function addAt(t,n=pitch,vel=velocity,d=length){if(song.events.length>=MAX_NOTES){notify('Song is at the note limit');return false}edit();const tick=clamp(Math.round(t),0,MAX_TICK-1);song.events.push({id:nextId++,tick,length:clamp(Math.round(d),1,MAX_TICK-tick),note:clamp(Math.round(n),0,127),velocity:clamp(Math.round(vel),1,127),channel,program:song.tracks[channel].program});return true}
+ function stepRecord(n,v){if(!armed)return;const t=cursor;if(addAt(t,n,Math.round(v*127),length)){cursor=Math.min(MAX_TICK, t+length);bar=Math.floor(cursor/(PPQ*4));pitch=n;persist();refresh()}}
+ function loadRecording(recording){try{replace(fromQuickRecording(recording));notify('Recording opened in sequencer')}catch{notify('Recording could not be opened')}}
+ function render(){
+  const pageStart=bar*PPQ*4,track=song.tracks[channel],list=song.events.filter(e=>e.channel===channel).sort((a,b)=>a.tick-b.tick||a.note-b.note),barNotes=list.filter(e=>e.tick>=pageStart&&e.tick<pageStart+PPQ*4),chosen=list.find(e=>e.id===selected),tempo=tempoTimeline(song.tempos),tempoNow=tempo.reduce((p,t)=>t.tick<=cursor?t:p,tempo[0]);
+  return '<div class="card seq-top"><small>16-CHANNEL MIDI SEQUENCER</small><h2>'+esc(song.name)+'</h2><div class="row">'+button('▶ Play','play',playing)+button('Ⅱ Pause','pause')+button('■ Stop','stop')+button('New','new')+button('Save copy','save')+button('Export MIDI','export')+'</div><div class="row seq-files"><label class="field">Import MIDI 0/1 <input id="seqFile" type="file" accept=".mid,.midi,audio/midi,audio/x-midi"></label><label class="field">Import sequence JSON <input id="seqProject" type="file" accept=".json,application/json"></label>'+button('Export sequence','exportProject')+'</div><div class="row"><input id="seqName" aria-label="Song name" maxlength="80" value="'+esc(song.name)+'">'+button('Rename','rename')+'<span id="seqStatus" class="statusline">'+(playing?'Playing':'Ready')+' · '+song.events.length+' notes</span><span class="chip" id="seqPosition">BAR '+(Math.floor(currentTick()/(PPQ*4))+1)+' · BEAT '+(Math.floor(currentTick()/PPQ)%4+1)+'</span></div><label class="field">Seek (beats) <input id="seqSeek" type="range" min="0" max="'+Math.max(4,Math.ceil(songDuration(song)/PPQ))+'" step=".25" value="'+currentTick()/PPQ+'"></label></div>'+
+  '<div class="seq-tracks"><div class="seq-track-head"><span>CH / INSTRUMENT</span><span>VOLUME</span><span>PAN</span><span>M</span><span>S</span></div>'+song.tracks.map((t,i)=>'<div class="seq-track '+(channel===i?'selected':'')+'"><button data-seq-track="'+i+'" class="'+(channel===i?'active':'')+'">'+String(i+1).padStart(2,'0')+' · '+esc(t.name)+'<small>'+esc(i===9?'Percussion':VOICES[t.voice].name)+' · '+song.events.filter(e=>e.channel===i).length+' notes</small></button><input type="range" aria-label="Channel '+(i+1)+' volume" data-seq-param="volume:'+i+'" min="0" max="1" step=".01" value="'+t.volume+'"><input type="range" aria-label="Channel '+(i+1)+' pan" data-seq-param="pan:'+i+'" min="-1" max="1" step=".01" value="'+t.pan+'"><button data-seq-mute="'+i+'" class="'+(t.muted?'active':'')+'" aria-label="Mute channel '+(i+1)+'">M</button><button data-seq-solo="'+i+'" class="'+(t.solo?'active':'')+'" aria-label="Solo channel '+(i+1)+'">S</button></div>').join('')+'</div>'+
+  '<div class="card"><small>STEP EDITOR · CHANNEL '+(channel+1)+'</small><div class="row"><button data-seq="prevBar">◀</button><strong>Bar '+(bar+1)+'</strong><button data-seq="nextBar">▶</button><label>Voice <select id="seqVoice" aria-label="Track voice">'+opts([[-1,'Imported programs'],...VOICES.map(v=>[v.id,v.name])],track.override?track.voice:-1)+'</select></label><label>Pitch <select id="seqPitch" aria-label="Step pitch">'+opts(Array.from({length:128},(_,i)=>[i,noteName(i)]),pitch)+'</select></label><label>Length <select id="seqLength" aria-label="Step length">'+opts([[PPQ/8,'1/32'],[PPQ/4,'1/16'],[PPQ/2,'1/8'],[PPQ,'1/4'],[PPQ*2,'1/2'],[PPQ*4,'Whole']],length)+'</select></label><label>Velocity <input id="seqVelocity" aria-label="Step velocity" type="number" min="1" max="127" value="'+velocity+'" style="width:69px"></label></div><div class="seq-steps">'+Array.from({length:16},(_,i)=>{const tick=pageStart+i*PPQ/4,on=barNotes.some(e=>e.tick===tick&&e.note===pitch);return '<button data-seq-step="'+i+'" class="'+(on?'active':'')+'" aria-label="Step '+(i+1)+' '+noteName(pitch)+'">'+(i+1)+(on?' ●':' ·')+'</button>'}).join('')+'</div><div class="row">'+button('Add at cursor','add')+button('Step record '+(armed?'ON':'OFF'),'arm',armed)+button('Quantize channel','quantize')+button('Set tempo at cursor','tempo')+'<input id="seqTempo" aria-label="Tempo at cursor" type="number" min="20" max="300" value="'+Math.round(60000000/tempoNow.us)+'" style="width:72px"><span class="chip">'+song.tempos.length+' tempo points</span></div><p>Tap steps to toggle notes. Step record captures keyboard pitches and advances by the chosen length. Seek sets the edit cursor.</p></div>'+
+  '<div class="card"><small>NOTES IN BAR '+(bar+1)+'</small><div class="seq-roll">'+barNotes.slice(0,96).map(e=>'<button data-seq-note="'+e.id+'" class="'+(e.id===selected?'active':'')+'">'+esc(noteName(e.note))+' · '+(1+(e.tick-pageStart)/PPQ).toFixed(2)+'</button>').join('')+'</div>'+(!barNotes.length?'<p>No notes in this bar.</p>':'')+(barNotes.length>96?'<p>Showing the first 96 notes in this bar.</p>':'')+(chosen?'<div class="row"><label>Beat <input id="editTick" aria-label="Note start beat" type="number" min="0" step=".25" value="'+chosen.tick/PPQ+'"></label><label>Length (beats) <input id="editLength" aria-label="Note duration beats" type="number" min=".03125" step=".125" value="'+chosen.length/PPQ+'"></label><label>Note <select id="editNote" aria-label="Note pitch">'+opts(Array.from({length:128},(_,i)=>[i,noteName(i)]),chosen.note)+'</select></label><label>Velocity <input id="editVelocity" aria-label="Note velocity" type="number" min="1" max="127" value="'+chosen.velocity+'"></label>'+button('Apply edit','edit')+button('Delete note','delete')+'</div>':'')+'</div>'+
+  '<div class="card"><small>SAVED SEQUENCES</small>'+(!library.length?'<p>No saved copies yet.</p>':library.map((s,i)=>'<div class="part"><div><strong>'+esc(s.name)+'</strong><small>'+s.events.length+' notes</small></div><button data-seq-open="'+i+'">Open</button><button data-seq-remove="'+i+'">Remove</button></div>').join(''))+'</div>';
+ }
+ function handleClick(e){
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(!Object.keys(d).some(k=>k.startsWith('seq')))return;e.stopPropagation();const a=d.seq;
+  if(a==='play'){void play();return}if(a==='pause'){pause();refresh();return}if(a==='stop'){stop();return}
+  if(a==='export'){download((song.name||'GOZIE-song').replace(/[^a-z0-9 _-]/gi,'_')+'.mid',writeMIDI(song),'audio/midi');return}
+  if(a==='exportProject'){download('GOZIE-sequence.json',JSON.stringify(song),'application/json');return}
+  if(a==='new'){if(song.events.length&&!confirm('Start a new sequence? Save a copy first if needed.'))return;replace(newSong());return}
+  if(a==='rename'){const name=root().querySelector('#seqName').value.trim();if(name)song.name=name.slice(0,80)}
+  if(a==='save'){if(library.length>=8){notify('Eight saved copies maximum; export or remove a copy.');return}library.push(sanitizeSong(song));notify('Sequence saved')}
+  if(a==='prevBar')bar=Math.max(0,bar-1);if(a==='nextBar')bar=Math.min(2047,bar+1);
+  if(a==='arm'){armed=!armed;notify(armed?'Step capture enabled':'Step capture disabled')}
+  if(a==='add')addAt(cursor);
+  if(a==='quantize'){edit();song=quantize(song,channel,length);notify('Channel quantized')}
+  if(a==='tempo'){const v=Number(root().querySelector('#seqTempo').value);if(!Number.isFinite(v)||v<20||v>300)return notify('Tempo must be 20–300 BPM');edit();song.tempos=normalizedTempos([...song.tempos,{tick:cursor,us:Math.round(60000000/v)}]);notify('Tempo point set')}
+  if(d.seqTrack!==undefined){channel=Number(d.seqTrack);selected=null}
+  if(d.seqMute!==undefined||d.seqSolo!==undefined){const i=Number(d.seqMute??d.seqSolo),t=song.tracks[i];if(d.seqMute!==undefined)t.muted=!t.muted;else t.solo=!t.solo;synth.updateSong(song.tracks)}
+  if(d.seqStep!==undefined){edit();const t=bar*PPQ*4+Number(d.seqStep)*PPQ/4,existed=song.events.find(n=>n.channel===channel&&n.note===pitch&&n.tick===t);if(existed)song.events=song.events.filter(n=>n.id!==existed.id);else addAt(t);cursor=t}
+  if(d.seqNote!==undefined)selected=Number(d.seqNote);
+  if(a==='delete'){edit();song.events=song.events.filter(n=>n.id!==selected);selected=null}
+  if(a==='edit'){const n=song.events.find(e=>e.id===selected);if(n){const r=root(),t=Number(r.querySelector('#editTick').value),dur=Number(r.querySelector('#editLength').value),p=Number(r.querySelector('#editNote').value),v=Number(r.querySelector('#editVelocity').value);if(![t,dur,p,v].every(Number.isFinite)||t<0||dur<=0||v<1||v>127)return notify('Invalid note values');edit();n.tick=clamp(Math.round(t*PPQ),0,MAX_TICK-1);n.length=clamp(Math.round(dur*PPQ),1,MAX_TICK-n.tick);n.note=clamp(Math.round(p),0,127);n.velocity=Math.round(v);bar=Math.floor(n.tick/(PPQ*4))}}
+  if(d.seqOpen!==undefined){const s=library[Number(d.seqOpen)];if(song.events.length&&!confirm('Open saved sequence? Export unsaved edits first.'))return;if(s)replace(s);return}
+  if(d.seqRemove!==undefined){if(!confirm('Remove saved copy?'))return;library.splice(Number(d.seqRemove),1)}
+  persist();refresh()
+ }
+ async function handleChange(e){
+  const t=e.target;if(!t.id.startsWith('seq'))return;e.stopPropagation();
+  if(t.id==='seqVoice'){const n=Number(t.value),track=song.tracks[channel];track.override=n>=0;if(n>=0)track.voice=n;persist();refresh()}
+  if(t.id==='seqPitch')pitch=Number(t.value);if(t.id==='seqLength')length=Number(t.value);if(t.id==='seqVelocity')velocity=clamp(Number(t.value)||90,1,127);
+  if(t.id==='seqPitch'||t.id==='seqLength')refresh();
+  if(t.id==='seqSeek'){const was=playing;pause();cursor=Math.round(Number(t.value)*PPQ);bar=Math.floor(cursor/(PPQ*4));if(was)void play();else refresh()}
+  if(t.id==='seqFile'||t.id==='seqProject'){const f=t.files[0];if(!f)return;try{if(f.size>3e6)throw Error('File exceeds 3 MB');const s=t.id==='seqFile'?parseMIDI(await f.arrayBuffer(),f.name):sanitizeSong(JSON.parse(await f.text()));replace(s);notify('Imported '+s.events.length+' notes across MIDI channels')}catch(err){notify(err.message||'Invalid file');t.value=''}}
+ }
+ function bind(el){element=el;el.onclick=handleClick;el.onchange=handleChange;el.oninput=e=>{const d=e.target.dataset.seqParam;if(!d)return;e.stopPropagation();const [param,index]=d.split(':');song.tracks[Number(index)][param]=Number(e.target.value);synth.updateSong(song.tracks);persist()};status()}
+ function unbind(el){if(element===el)element=null;el.onclick=null;el.onchange=null;el.oninput=null}
+ return {render,bind,unbind,stepRecord,loadRecording,stop,pause,get playing(){return playing},get armed(){return armed}};
+}
