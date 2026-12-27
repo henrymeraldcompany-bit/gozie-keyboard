@@ -1,11 +1,11 @@
-import {VOICES,noteName,clamp} from './music.js?v=12';
-import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=12';
-import {renderSequenceWAV} from './wav.js?v=12';
-import {DRUM_KITS,drumName} from './drums.js?v=12';
+import {VOICES,noteName,clamp} from './music.js?v=13';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=13';
+import {renderSequenceWAV} from './wav.js?v=13';
+import {DRUM_KITS,drumName} from './drums.js?v=13';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';
-export function createSequencer({synth,getState,enableAudio,notify,redraw,download,initial,onChange}){
+export function createSequencer({synth,midiOut,midiWhen,getState,enableAudio,notify,redraw,download,initial,onChange}){
  let song=newSong(),library=[],channel=0,cursor=0,bar=0,pitch=60,length=PPQ/4,velocity=90,armed=false,selected=null,playing=false,loading=false,exporting=false,generation=0,timer=null,startedAudio=0,startedSong=0,timeline=tempoTimeline(song.tempos),events=[],eventIndex=0,nextId=1,element=null;
  if(initial){song=sanitizeSong(initial.song);library=initial.library.map(sanitizeSong);nextId=song.events.length+1}
  function snapshot(){return {song,library}}
@@ -18,6 +18,7 @@ export function createSequencer({synth,getState,enableAudio,notify,redraw,downlo
  function groupState(){return {...getState(),parts:[...getState().parts,...song.tracks]}}
  function schedule(e,when,duration){
   const part=10+e.channel,track=song.tracks[e.channel];if(track.muted||song.tracks.some(t=>t.solo)&&!track.solo)return;
+  if(midiOut?.enabled)midiOut.duration(e.channel+1,e.note,e.velocity/127,midiWhen(when),duration,'sequencer');
   if(e.channel===9)synth.drum(e.note,e.velocity/127,when,Math.min(.6,Math.max(.06,duration)),part,'sequencer');
   else synth.note(part,e.note,e.velocity/127,groupState(),{when,duration,voice:track.override?track.voice:gmVoice(e.program),group:'sequencer'});
  }
@@ -30,11 +31,11 @@ export function createSequencer({synth,getState,enableAudio,notify,redraw,downlo
  async function play(){
   if(playing||loading)return;const token=++generation;loading=true;status();
   const ok=await enableAudio();if(token!==generation)return;loading=false;if(!ok){status();return}
-  synth.stopGroup('sequencer');synth.updateSong(song.tracks);timeline=tempoTimeline(song.tempos);if(cursor>=songDuration(song))cursor=0;
+  synth.stopGroup('sequencer');midiOut?.stopGroup('sequencer');synth.updateSong(song.tracks);timeline=tempoTimeline(song.tempos);if(cursor>=songDuration(song))cursor=0;
   startedSong=tickToSeconds(cursor,timeline);startedAudio=synth.ctx.currentTime+.06;events=song.events.map(note=>({note,start:tickToSeconds(note.tick,timeline),end:tickToSeconds(note.tick+note.length,timeline)})).sort((a,b)=>a.start-b.start);eventIndex=0;while(eventIndex<events.length&&events[eventIndex].end<=startedSong)eventIndex++;
   playing=true;timer=setInterval(tick,25);tick();refresh()
  }
- function pause(){if(playing)cursor=currentTick();generation++;loading=false;playing=false;clearInterval(timer);timer=null;synth.stopGroup('sequencer');status()}
+ function pause(){if(playing)cursor=currentTick();generation++;loading=false;playing=false;clearInterval(timer);timer=null;synth.stopGroup('sequencer');midiOut?.stopGroup('sequencer');status()}
  function stop(){pause();cursor=0;status();refresh()}
  function edit(){if(playing||loading)pause()}
  function replace(s){edit();song=sanitizeSong(s);nextId=song.events.length+1;cursor=0;bar=0;selected=null;persist();refresh()}

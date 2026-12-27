@@ -1,6 +1,6 @@
-import {Synth} from './audio.js?v=12';
-import {sanitizeSong,tempoTimeline,tickToSeconds,songDuration,gmVoice} from './sequencer.js?v=12';
-import {clamp} from './music.js?v=12';
+import {Synth} from './audio.js?v=13';
+import {sanitizeSong,tempoTimeline,tickToSeconds,songDuration,gmVoice} from './sequencer.js?v=13';
+import {clamp} from './music.js?v=13';
 export const WAV_SAMPLE_RATE=44100,MAX_RENDER_SECONDS=180,MAX_RENDER_NOTES=4000;
 export function encodePCM16(channels,sampleRate=WAV_SAMPLE_RATE){
  if(!Array.isArray(channels)||![1,2].includes(channels.length)||!channels[0]?.length||channels.some(x=>x.length!==channels[0].length)||!Number.isInteger(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid PCM data');
