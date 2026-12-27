@@ -1,2 +1,28 @@
-# gozie-keyboard
-GOZIE Keyboard project
+# GOZIE KEYBOARD
+
+A standalone browser-based arranger workstation, inspired by the functional categories of high-end arranger hardware. Original synthesized voices and original generic accompaniment patterns; no Yamaha firmware, sample library, style data, branding, or demos imported. Free static hosting, local-first, no account required.
+
+## Use
+
+Open the GitHub Pages app, tap Enable sound, then play the touch keyboard, computer keys (A W S E D F T G Y H U J K), or a supported Web MIDI controller. The left chord zone changes accompaniment harmony, or select chord root and quality on Performance. Use Start/Stop, Sync Start, section controls, voice layers, mixer, and registration memory. Saved settings remain on the device. The offline indicator confirms the current worker cache is complete. Install from the browser menu where supported.
+
+## Feature delivery / parity tracker
+
+Benchmark: [Genos2 overview](https://usa.yamaha.com/musical-instruments/keyboards/products/arranger-workstations/genos2/) and [official specifications](https://usa.yamaha.com/musical-instruments/keyboards/products/arranger-workstations/genos2/specs.html). The independent app has **not** achieved complete parity. Every milestone must implement and test real behavior; placeholders do not count.
+
+| Area | 0.1 implementation | Remaining to approximate the flagship |
+|---|---|---|
+| Touch interface | Responsive workstation, animated splash, 36/61/88-key ranges, glissando, QWERTY, polyphonic touch | Landscape compact mode, accessible performance shortcuts and detailed help |
+| Voice generation | 32 original oscillator/FM voices, separate right 1/2/3 and left parts, ADSR models | Large licensed multisample library, round-robin, velocity layers, editable envelopes/filters, true FM algorithms, articulation, expansion memory, realistic percussion |
+| Keyboard control | Split, transpose, octave, sustain, harmony/arpeggio and mono, bend, tuning | Aftertouch, modulation, scale tuning, detailed harmonizer, legato and articulation controls, assignable controllers/pedals |
+| Styles | 12 original patterns, chord-following bass/harmony, 3/4 and 4/4, main A–D, intro, fill, break, ending, dynamics, tempo/tap, sync | Distinct multi-bar sections and fills, audio styles, 800-scale original/authorized library, all chord fingering modes, OTS banks and detailed style creation/transposition rules |
+| Mixer | Ten channels, mute, solo, level, stereo pan, master volume, synthesized reverb and delay | Per-channel EQ, compressor, inserts, routing, DSP, master effects and multiple outputs |
+| Chord Looper | Editable 32-chord sequence, realtime chord capture, per-bar playback, eight stored slots | Accurate recording of chord timing and sections, step-resolution editing, unlimited portable banks |
+| Multi Pads | Four original triggered arpeggio/strum/percussion patterns | More banks, chord sync, repeat/stop, audio link and pad creator |
+| Song recording | Realtime note recording for keyboard and backing, saved songs, MIDI export, playback, browser-format audio capture and local audio playback | MIDI import, 16-track sequencer with step recording/punch/quantization, tempo map, mixer per song, WAV/MP3 support, lyrics/score, dual song playback |
+| Registration/playlist | Ten setup slots, named playlist, recall, project export, settings import | Bank files, freeze filters, registration sequencing, portable songs and chord banks import validation |
+| Media and mic | Local audio playback; no microphone access | Mic input, safe monitoring, vocal harmony/vocoder, lyrics/score/external display web mode, USB multi-track export |
+| Connectivity and storage | Web MIDI input where browser supports it, local persistence, offline PWA, GitHub Pages | MIDI output, configurable mappings/clock, expansion packages, larger IndexedDB storage, real-device MIDI/latency testing |
+| Hardware equivalents | Digital sliders, controls, on-screen keys | Hardware keys/aftertouch, physical knobs, ports, HDMI, audio interface, storage and Bluetooth require appropriate external devices/browser support; not directly reproducible in a web app |
+
+Test: `npm test` for music logic. Automated browser verification via GitHub Actions before publishing. No claim of real Android MIDI peripheral or hardware equivalence until tested on actual hardware.
