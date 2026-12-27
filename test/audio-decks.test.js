@@ -1,14 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {LocalAudioDecks,defaultDeckPrefs,normalizeDeckPrefs,crossfadeGains,validLoop} from '../src/audio-decks.js';
+import {LocalAudioDecks,defaultDeckPrefs,normalizeDeckPrefs,crossfadeGains,validLoop,normalizeDeckNotice,appendDeckNotice} from '../src/audio-decks.js';
 import {emptyProject,validateProject} from '../src/project.js';
 import {registrationRecall} from '../src/registration-memory.js';
 function rig(){
- const revoked=[],media=[],nodes=[];let timer=null,serial=0;
+ const revoked=[],media=[],nodes=[],interruptions=[];let timer=null,serial=0;
  const gain=()=>{const n={gain:{value:0,cancelScheduledValues(){},setValueAtTime(v){this.value=v},setTargetAtTime(v){this.value=v}},connect(){return this},disconnect(){this.disconnected=true}};nodes.push(n);return n};
  const synth={ctx:{currentTime:1,createGain:gain,createMediaElementSource:gain},liveMix:{},captureMix:{}};
- const deck=new LocalAudioDecks({synth,prefs:defaultDeckPrefs(),enableAudio:async()=>true,makeMedia:()=>{const m={duration:4,currentTime:0,preservesPitch:true,paused:true,play:async()=>{m.paused=false},pause:()=>{m.paused=true},load(){},removeAttribute(k){delete this[k]}};media.push(m);return m},createURL:()=>String(++serial),revokeURL:v=>revoked.push(v),setTimer:fn=>{timer=fn;return 1},clearTimer:()=>{timer=null}});
- return {deck,revoked,media,nodes,tick:()=>timer?.()};
+ const deck=new LocalAudioDecks({synth,prefs:defaultDeckPrefs(),enableAudio:async()=>true,onInterruption:(i,reason)=>interruptions.push([i,reason]),makeMedia:()=>{const m={duration:4,currentTime:0,preservesPitch:true,paused:true,play:async()=>{m.paused=false},pause:()=>{m.paused=true},load(){},removeAttribute(k){delete this[k]}};media.push(m);return m},createURL:()=>String(++serial),revokeURL:v=>revoked.push(v),setTimer:fn=>{timer=fn;return 1},clearTimer:()=>{timer=null}});
+ return {deck,revoked,media,nodes,interruptions,tick:()=>timer?.()};
 }
 test('equal power crossfade, bounded preferences and valid A/B ranges',()=>{
  assert.deepEqual(crossfadeGains(-1),[1,0]);assert.deepEqual(crossfadeGains(1),[0,1]);assert(Math.abs(crossfadeGains(0).reduce((s,v)=>s+v*v,0)-1)<1e-10);
@@ -31,4 +31,15 @@ test('legacy and registration safe preferences, no file or arm persistence',()=>
  const p=emptyProject();delete p.settings.deckPrefs;assert.deepEqual(validateProject(p).settings.deckPrefs,defaultDeckPrefs());
  p.settings.deckPrefs={crossfade:-.5,decks:[{level:.6,speed:1.2,preserve:false,file:'private',armed:true}]};p.registrations=[p.settings];const a=validateProject(p);assert.equal(a.settings.deckPrefs.crossfade,-.5);assert(!Object.hasOwn(a.settings.deckPrefs.decks[0],'file'));assert(!Object.hasOwn(a.settings.deckPrefs.decks[0],'armed'));
  assert.deepEqual(registrationRecall(a.settings,{...a.settings,deckPrefs:defaultDeckPrefs()},{enabled:true,categories:['mixer']}).deckPrefs,a.settings.deckPrefs)
+});
+
+test('active armed take reports explicit teardown once; no notice for unarmed deck or inactive recorder',async()=>{
+ const r=rig(),d=r.deck;d.load(0,{size:100,name:'private.wav'});d.load(1,{size:100,name:'other.wav'});r.media.forEach(m=>m.onloadedmetadata());await d.play(0);await d.play(1);d.setArmed(0,true);d.setRecording(true);
+ d.setMaster(.6);d.setPrefs(defaultDeckPrefs());assert.deepEqual(r.interruptions,[]);assert(d.decks.every(x=>x.playing));d.stopAll(false,'app hidden');assert.deepEqual(r.interruptions,[[0,'app hidden']]);assert(d.decks.every(x=>!x.playing&&!x.armed&&!x.url));d.stopAll(false,'page left');assert.equal(r.interruptions.length,1);
+ await d.play(0);d.setArmed(0,true);d.setRecording(false);d.stop(0);assert.equal(r.interruptions.length,1);
+ let n=appendDeckNotice(null,0,'app hidden');n=appendDeckNotice(n,1,'stopped');n=appendDeckNotice(n,0,'app hidden');assert.deepEqual(n,{decks:[0,1],reasons:['app hidden','stopped']});assert.deepEqual(normalizeDeckNotice({...n,file:'private.wav'}),n);assert.equal(normalizeDeckNotice({decks:[0],reasons:['unknown']}),null)
+});
+
+test('replacing or ending an armed audible file marks only the affected deck',async()=>{
+ const r=rig(),d=r.deck;d.load(0,{size:100,name:'private.wav'});d.load(1,{size:100,name:'other.wav'});r.media.forEach(m=>m.onloadedmetadata());await d.play(0);await d.play(1);d.setArmed(0,true);d.setArmed(1,true);d.setRecording(true);d.load(0,{size:100,name:'replacement.wav'});assert.deepEqual(r.interruptions,[[0,'file replaced']]);assert.equal(d.decks[1].playing,true);r.media[1].onended();assert.deepEqual(r.interruptions,[[0,'file replaced'],[1,'file ended']]);assert.equal(d.decks[1].media,null);assert.equal(d.decks[1].armed,false)
 });
