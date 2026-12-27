@@ -1,12 +1,13 @@
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=8';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=8';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=8';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=9';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=9';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=9';
+import {normalizeLoopChord} from './chord-loop.js?v=9';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
 const name=(v,max)=>{require(typeof v==='string'&&v.trim().length>0&&v.length<=max,'name');return v.trim()};
 const copy=x=>JSON.parse(JSON.stringify(x));
-function chords(x){return arr(x,32,'chord sequence').map(c=>{require(object(c)&&int(c.root,0,11)&&own(CHORD_TYPES,c.type)&&int(c.bass??c.root,0,11),'chord');return makeChord(c.root,c.type,c.bass??c.root)})}
+function chords(x){return arr(x,32,'chord sequence').map(c=>{require(object(c)&&int(c.root,0,11)&&own(CHORD_TYPES,c.type)&&int(c.bass??c.root,0,11),'chord');return normalizeLoopChord(c)})}
 function setup(x,priorBank=[]){
  require(object(x),'settings');const d=defaultState();
  require(Array.isArray(x.parts)&&x.parts.length===10,'parts');
