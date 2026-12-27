@@ -1,11 +1,12 @@
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=13';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=13';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=13';
-import {normalizeLoopChord} from './chord-loop.js?v=13';
-import {normalizePads} from './pads.js?v=13';
-import {normalizeDrumSetup} from './drums.js?v=13';
-import {normalizeCustomStyles} from './style-creator.js?v=13';
-import {normalizeMidiPrefs} from './midi-routing.js?v=13';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=14';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=14';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=14';
+import {normalizeLoopChord} from './chord-loop.js?v=14';
+import {normalizePads} from './pads.js?v=14';
+import {normalizeDrumSetup} from './drums.js?v=14';
+import {normalizeCustomStyles} from './style-creator.js?v=14';
+import {normalizeMidiPrefs} from './midi-routing.js?v=14';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=14';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -32,7 +33,14 @@ export function validateProject(raw,existing=emptyProject()){
  require(object(raw)&&(raw.version===1||raw.version===2),'project version');require(object(raw.settings),'settings');
  const current=raw.version===1?existing:emptyProject();
  const field=(k,fn)=>{if(own(raw,k))return fn(raw[k]);require(raw.version===1,k);return copy(current[k])};
- return {version:2,settings:setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs),registrations:field('registrations',v=>arr(v,10,'registrations').map(s=>s==null?null:setup(s))),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
+ const priorMemory=current.registrationMemory??migrateLegacyRegistrations(current.registrations||[],defaultRegistrationMemory());
+ let registrationMemory;
+ if(own(raw,'registrationMemory'))registrationMemory=validateRegistrationMemory(raw.registrationMemory,x=>setup(x));
+ else if(own(raw,'registrations')){
+  const legacy=arr(raw.registrations,10,'registrations').map(x=>x==null?null:setup(x));
+  registrationMemory=migrateLegacyRegistrations(legacy,raw.version===1?priorMemory:defaultRegistrationMemory());
+ }else {require(raw.version===1,'registrations');registrationMemory=copy(priorMemory)}
+ return {version:2,settings:setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs),registrationMemory,registrations:legacyRegistrations(registrationMemory),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
 }
 const JOURNAL='gozie-workspace-v2',DB='gozie-keyboard-projects',KEY='workspace';
 const getLocal=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};

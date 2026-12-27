@@ -1,6 +1,6 @@
-import {VOICES,frequency,clamp} from './music.js?v=13';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=13';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=13';
+import {VOICES,frequency,clamp} from './music.js?v=14';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=14';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=14';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[]}
  async init(state,offlineContext=null){
