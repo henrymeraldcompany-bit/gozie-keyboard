@@ -86,7 +86,7 @@ export function stepSequence(m,direction){
 }
 const fields={
  voices:['drumKit'],
- style:['style','tempo','variation','dynamics','custom'],
+ style:['style','userStyle','tempo','variation','dynamics','custom'],
  mixer:['master','reverb','delay'],
  accompaniment:['acmp','metro','loop','pads'],
  keyboard:['transpose','octave','tune','split','splitEnabled','fingering','sustain','harmony','arpeggio','mono'],
