@@ -1,4 +1,4 @@
-import {defaultDrumSetup} from './drums.js?v=11';
+import {defaultDrumSetup} from './drums.js?v=12';
 export const NOTE_NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 export const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -49,28 +49,7 @@ export const STYLES=[
 export const PARTS=['Right 1','Right 2','Right 3','Left','Drums','Bass','Chords','Pad','Phrase','Metronome'];
 export const defaultParts=()=>PARTS.map((name,i)=>({name,voice:[0,15,6,9,0,12,9,24,20,0][i],enabled:[true,false,false,true,true,true,true,true,true,true][i],volume:[.8,.53,.52,.65,.8,.65,.53,.36,.35,.45][i],pan:0,octave:0,muted:false,solo:false}));
 export const defaultState=()=>({parts:defaultParts(),drumKit:defaultDrumSetup(),style:0,tempo:108,variation:0,master:.68,reverb:.23,delay:.07,transpose:0,octave:0,tune:440,split:60,splitEnabled:true,acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
-export function patternEvents(style,step,variation,chord,section='main',custom={},sectionBar=0){
- const length=style.beats*4,start=step%length,ev=[];
- const isIntro=section.startsWith('intro'),isEnd=section.startsWith('ending'),type=Number(section.at(-1))||1;
- const intensity=section==='break'?.55:isEnd?.9:isIntro?.76:1;
- const hit=(track)=>((custom[track]||style[track]||[]).includes(start));
- const add=(part,n,duration,velocity)=>ev.push({part,n,duration,velocity:velocity*intensity});
- if(section==='break'){if(start===0)add(4,36,.35,.9);return ev}
- const finalEnd=isEnd&&(type!==3||sectionBar>=1);
- if(finalEnd&&type===1){if(start===0){add(4,36,.2,.85);add(4,49,.4,.5);if(chord){add(5,36+chord.bass,style.beats*.8,.7);for(const x of chord.intervals)add(6,48+chord.root+x,style.beats*.8,.58)}}return ev}
- const introSparse=isIntro&&type===1;const introBuild=isIntro&&type===3&&sectionBar===0;const finale=finalEnd&&type>=2;
- if((introSparse?start===0:hit('kick'))||finale&&start===length-4)add(4,36,.18,.82);
- if((!introSparse&&!introBuild&&hit('snare'))||section==='fill'&&start>=length-4||finale&&start>=length-4)add(4,38,.14,.66);
- if((introSparse||introBuild?start%4===0:hit('hat'))||variation>=2&&!isIntro&&!isEnd&&start%2===1)add(4,42,.07,.31+(start%4===0?.12:0));
- if(!chord)return ev;
- const {root,bass,intervals}=chord,tones=intervals.map(x=>48+root+x);
- if(introSparse?start===0:hit('bass'))add(5,36+(start%8===0?bass:(root+(variation>0&&start%3===0?7:0))%12),.65,.75);
- if(introSparse?start===0:!introBuild&&hit('chord'))for(const n of tones)add(6,n,introSparse?style.beats*.7:variation>1?.32:.52,.44);
- if(start===0&&(variation>0||introBuild||isEnd))for(const n of tones)add(7,n+12,style.beats*.85,.28);
- if(variation>=2&&!introSparse&&start%4===2)add(8,tones[Math.floor(start/4)%tones.length]+12,.36,.33);
- if(finale&&start===length-4){add(5,36+bass,.9,.8);for(const n of tones)add(6,n,.9,.56)}
- return ev;
-}
+export {patternEvents} from './style-creator.js?v=12';
 export const vlq=n=>{let out=[n&127];while((n>>>=7))out.unshift((n&127)|128);return out};
 export function exportMIDI(events,tempo=120){
  const e=[];for(const n of events){const tick=Math.max(0,Math.round(n.start*tempo/60*480)),end=Math.max(tick+1,Math.round((n.start+n.duration)*tempo/60*480)),ch=clamp(n.channel??0,0,15);e.push({t:tick,b:[0x90+ch,clamp(n.note,0,127),clamp(Math.round(n.velocity*127),1,127)]},{t:end,b:[0x80+ch,clamp(n.note,0,127),0]})}

@@ -1,16 +1,17 @@
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=11';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=11';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=11';
-import {normalizeLoopChord} from './chord-loop.js?v=11';
-import {normalizePads} from './pads.js?v=11';
-import {normalizeDrumSetup} from './drums.js?v=11';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=12';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=12';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=12';
+import {normalizeLoopChord} from './chord-loop.js?v=12';
+import {normalizePads} from './pads.js?v=12';
+import {normalizeDrumSetup} from './drums.js?v=12';
+import {normalizeCustomStyles} from './style-creator.js?v=12';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
 const name=(v,max)=>{require(typeof v==='string'&&v.trim().length>0&&v.length<=max,'name');return v.trim()};
 const copy=x=>JSON.parse(JSON.stringify(x));
 function chords(x){return arr(x,32,'chord sequence').map(c=>{require(object(c)&&int(c.root,0,11)&&own(CHORD_TYPES,c.type)&&int(c.bass??c.root,0,11),'chord');return normalizeLoopChord(c)})}
-function setup(x,priorBank=[],priorPads,priorDrums){
+function setup(x,priorBank=[],priorPads,priorDrums,priorCustom={}){
  require(object(x),'settings');const d=defaultState();
  require(Array.isArray(x.parts)&&x.parts.length===10,'parts');
  d.parts=x.parts.map((p,i)=>{require(object(p)&&int(p.voice,0,VOICES.length-1)&&num(p.volume,0,1)&&num(p.pan,-1,1),'part');const out={...d.parts[i],voice:p.voice,volume:p.volume,pan:p.pan};for(const k of ['enabled','muted','solo'])if(own(p,k)){require(typeof p[k]==='boolean',k);out[k]=p[k]}if(own(p,'octave')){require(int(p.octave,-4,4),'octave');out.octave=p.octave}if(p.patch)out.patch=resolvePatch(p.voice,p.patch);if(p.patchName)out.patchName=name(p.patchName,48);if(p.mix)out.mix=resolveMix(p.mix);return out});
@@ -19,7 +20,7 @@ function setup(x,priorBank=[],priorPads,priorDrums){
  for(const k of ['splitEnabled','acmp','sustain','harmony','arpeggio','mono','metro'])if(own(x,k)){require(typeof x[k]==='boolean',k);d[k]=x[k]}
  if(own(x,'fingering')){require(['fingered','single','onbass','full'].includes(x.fingering),'fingering');d.fingering=x.fingering}
  if(own(x,'loop'))d.loop=chords(x.loop);
- if(own(x,'custom')){require(object(x.custom),'style patterns');for(const [id,tracks] of Object.entries(x.custom)){require(/^(0|[1-9][0-9]*)$/.test(id)&&int(+id,0,STYLES.length-1)&&object(tracks),'style');d.custom[id]={};for(const [k,v] of Object.entries(tracks)){require(['kick','snare','hat','bass','chord'].includes(k),'style track');d.custom[id][k]=arr(v,16,'style steps').map(n=>{require(int(n,0,15),'step');return n})}}}
+ d.custom=normalizeCustomStyles(own(x,'custom')?x.custom:priorCustom,STYLES);
  if(own(x,'patchBank')){require(Array.isArray(x.patchBank)&&x.patchBank.length<=32,'voice bank');const bank=normalizePatchBank(x.patchBank);require(bank.length===x.patchBank.length,'voice bank entry');d.patchBank=bank}else d.patchBank=copy(priorBank);
  d.pads=normalizePads(own(x,"pads")?x.pads:priorPads);d.drumKit=normalizeDrumSetup(own(x,"drumKit")?x.drumKit:priorDrums);return d;
 }
@@ -30,7 +31,7 @@ export function validateProject(raw,existing=emptyProject()){
  require(object(raw)&&(raw.version===1||raw.version===2),'project version');require(object(raw.settings),'settings');
  const current=raw.version===1?existing:emptyProject();
  const field=(k,fn)=>{if(own(raw,k))return fn(raw[k]);require(raw.version===1,k);return copy(current[k])};
- return {version:2,settings:setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit),registrations:field('registrations',v=>arr(v,10,'registrations').map(s=>s==null?null:setup(s))),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
+ return {version:2,settings:setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom),registrations:field('registrations',v=>arr(v,10,'registrations').map(s=>s==null?null:setup(s))),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
 }
 const JOURNAL='gozie-workspace-v2',DB='gozie-keyboard-projects',KEY='workspace';
 const getLocal=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};

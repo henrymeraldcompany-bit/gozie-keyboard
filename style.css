@@ -99,3 +99,6 @@ body.stage-mode #stage{background:#17483f;color:#a2fff0}
 @media (max-width:600px) and (orientation:portrait), (orientation:landscape) and (max-height:600px) and (min-width:600px){nav{grid-template-columns:repeat(6,minmax(0,1fr))}}
 
 .drum-editor .row{flex-wrap:wrap;align-items:center}.drum-editor .row small{flex:1;min-width:130px;line-height:1.35}.drum-editor .param-grid{margin:8px 0}.drum-editor select{max-width:100%}
+
+/* Dedicated editor only: horizontal scrolling is contained inside the center panel. */
+.style-creator{min-width:0;max-width:100%;box-sizing:border-box}.style-creator .row{flex-wrap:wrap;align-items:center}.style-creator select{max-width:100%}.style-creator .style-steps{max-width:100%;overflow:auto;overscroll-behavior:contain;margin:10px 0;padding-bottom:4px}.style-grid.stepgrid{width:auto;min-width:max-content;overflow:visible;gap:3px}.style-grid button{min-width:24px;min-height:28px}.style-grid .beat-edge{border-left:2px solid #779dab}.style-grid strong{position:sticky;left:0;background:#172334;padding:5px 2px;z-index:1}.style-tools small{flex:1;min-width:120px;line-height:1.4}
