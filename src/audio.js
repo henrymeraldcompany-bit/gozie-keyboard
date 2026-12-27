@@ -1,8 +1,9 @@
-import {VOICES,frequency,clamp} from './music.js?v=17';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=17';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=17';
+import {VOICES,frequency,clamp} from './music.js?v=18';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=18';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=18';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=18';
 export class Synth{
- constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[]}
+ constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null}
  async init(state,offlineContext=null){
   if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();
    // Independent final mix routes let a mic enter the recorder without being
@@ -22,7 +23,22 @@ export class Synth{
   const key=id??Symbol();if(this.notes.has(key))this.release(this.notes.get(key),.025);const obj={key,gain,nodes:[],release:v.release,when:t,group,pitches:[]};if(!this.offline){this.notes.set(key,obj);this.all.add(obj);}filter.type='lowpass';filter.frequency.value=v.cutoff;filter.Q.value=v.resonance;gain.connect(filter).connect(this.parts[part].gain);obj.filter=filter;
   const f=frequency(clamp(n+(p.octave||0)*12,0,127),s.tune);const amp=.16*clamp(1-v.velocity+v.velocity*velocity,.02,1);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+v.attack);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*v.sustain),t+v.attack+v.decay);
   const osc=(type,ratio=1,vol=1,detune=0)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f*ratio;const cents=detune+(ratio===1?0:v.detune);o.detune.value=cents+this.bend;obj.pitches.push({node:o,cents});g.gain.value=vol;o.connect(g).connect(gain);o.start(t);obj.nodes.push(o);if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}return o};
-  switch(v.model){
+  const profile=physicalProfile(v.model,v.color,velocity,v.articulation);
+  if(profile){
+   const sum=c.createGain();sum.connect(gain);
+   if(profile.rotary){
+    sum.gain.value=.76;const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.rotaryRate;depth.gain.value=.23;lfo.connect(depth).connect(sum.gain);lfo.start(t);obj.nodes.push(lfo)
+   }
+   for(const {ratio,level,decay} of profile.partials){
+    if(f*ratio>=c.sampleRate*.46)continue;
+    const o=c.createOscillator(),g=c.createGain();o.frequency.value=f*ratio;o.detune.value=this.bend+(ratio===1?0:v.detune);obj.pitches.push({node:o,cents:ratio===1?0:v.detune});g.gain.setValueAtTime(level,t);if(decay)g.gain.setTargetAtTime(.00001,t,decay);o.connect(g).connect(sum);o.start(t);obj.nodes.push(o);
+    if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}
+   }
+   if(profile.noise){
+    if(!this.airBuffer){const pcm=breathNoise(c.sampleRate);this.airBuffer=c.createBuffer(1,pcm.length,c.sampleRate);this.airBuffer.copyToChannel(pcm,0)}
+    const src=c.createBufferSource(),filt=c.createBiquadFilter(),g=c.createGain();src.buffer=this.airBuffer;src.loop=true;filt.type='bandpass';filt.frequency.value=profile.noiseHz;filt.Q.value=.9;g.gain.setValueAtTime(profile.noise,t);if(profile.noiseDecay)g.gain.setTargetAtTime(.00001,t,profile.noiseDecay);src.connect(filt).connect(g).connect(sum);src.start(t);obj.nodes.push(src)
+   }
+  }else switch(v.model){
    case 'piano':osc('triangle',1,.82);osc('sine',2,.24+v.color*.06);osc('sine',3.002,.1);osc('sine',4.015,.045);break;
    case 'fm':{const carrier=osc('sine',1,.9),mod=c.createOscillator(),index=c.createGain();mod.frequency.value=f*v.fmRatio;mod.detune.value=this.bend;obj.pitches.push({node:mod,cents:0});index.gain.setValueAtTime(f*v.fmIndex,t);index.gain.linearRampToValueAtTime(f*v.fmIndex*.08,t+.45);mod.connect(index).connect(carrier.frequency);mod.start(t);obj.nodes.push(mod);osc('sine',1,.13,3);break}
    case 'organ':[1,2,3,4,6].forEach((r,i)=>osc('sine',r,[.75,.32,.18,.17,.07][i]*(1+(i?v.color*.17:0))));break;
