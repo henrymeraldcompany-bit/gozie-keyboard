@@ -10,12 +10,12 @@ Open the GitHub Pages app, tap Enable sound, then play the touch keyboard, compu
 
 Benchmark: [Genos2 overview](https://usa.yamaha.com/musical-instruments/keyboards/products/arranger-workstations/genos2/) and [official specifications](https://usa.yamaha.com/musical-instruments/keyboards/products/arranger-workstations/genos2/specs.html). The independent app has **not** achieved complete parity. Every milestone must implement and test real behavior; placeholders do not count.
 
-| Area | 0.1 implementation | Remaining to approximate the flagship |
+| Area | 0.2 implementation | Remaining to approximate the flagship |
 |---|---|---|
-| Touch interface | Responsive workstation, animated splash, 36/61/88-key ranges, glissando, QWERTY, polyphonic touch | Landscape compact mode, accessible performance shortcuts and detailed help |
+| Touch interface | Responsive workstation, mobile keybed before controls with sticky position, animated splash, 36/61/88-key ranges, glissando, QWERTY, polyphonic touch | Landscape compact mode, accessible performance shortcuts and detailed help |
 | Voice generation | 32 original oscillator/FM voices, separate right 1/2/3 and left parts, ADSR models | Large licensed multisample library, round-robin, velocity layers, editable envelopes/filters, true FM algorithms, articulation, expansion memory, realistic percussion |
 | Keyboard control | Split, transpose, octave, sustain, harmony/arpeggio and mono, bend, tuning | Aftertouch, modulation, scale tuning, detailed harmonizer, legato and articulation controls, assignable controllers/pedals |
-| Styles | 12 original patterns, chord-following bass/harmony, 3/4 and 4/4, main A–D, intro, fill, break, ending, dynamics, tempo/tap, sync | Distinct multi-bar sections and fills, audio styles, 800-scale original/authorized library, all chord fingering modes, OTS banks and detailed style creation/transposition rules |
+| Styles | 12 original patterns, chord-following bass/harmony, 3/4 and 4/4, main A–D, differentiated intros I–III and endings I–III, fill, break, dynamics, tempo/tap, sync | More sophisticated multi-bar sections and dedicated fills per variation, audio styles, 800-scale original/authorized library, all chord fingering modes, OTS banks and detailed style creation/transposition rules |
 | Mixer | Ten channels, mute, solo, level, stereo pan, master volume, synthesized reverb and delay | Per-channel EQ, compressor, inserts, routing, DSP, master effects and multiple outputs |
 | Chord Looper | Editable 32-chord sequence, realtime chord capture, per-bar playback, eight stored slots | Accurate recording of chord timing and sections, step-resolution editing, unlimited portable banks |
 | Multi Pads | Four original triggered arpeggio/strum/percussion patterns | More banks, chord sync, repeat/stop, audio link and pad creator |
