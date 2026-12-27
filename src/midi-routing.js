@@ -1,10 +1,11 @@
 // Web MIDI routing is intentionally separate from Web Audio and offline WAV.
 export const PERFORMANCE_CHANNELS=[1,2,3,4,10,5,6,7,8,0];
-export const defaultMidiPrefs=()=>({inputChannel:0,inputTranspose:0,sustainCC:64,channels:[...PERFORMANCE_CHANNELS],clock:false});
+export const PERFORMANCE_ACTIONS=[['off','Off'],['start','Start / Stop'],['fill','Fill'],['regSeqNext','Registration next'],['regSeqPrev','Registration previous'],['acmp','Accompaniment toggle']];
+export const defaultMidiPrefs=()=>({inputChannel:0,inputTranspose:0,sustainCC:64,controlCC:80,controlAction:'off',channels:[...PERFORMANCE_CHANNELS],clock:false});
 const integer=(n,min,max,def)=>Number.isInteger(n)&&n>=min&&n<=max?n:def;
 export function normalizeMidiPrefs(raw){
  const d=defaultMidiPrefs();if(!raw||typeof raw!=='object')return d;
- return {inputChannel:integer(raw.inputChannel,0,16,0),inputTranspose:integer(raw.inputTranspose,-12,12,0),sustainCC:integer(raw.sustainCC,0,119,64),channels:d.channels.map((v,i)=>integer(raw.channels?.[i],0,16,v)),clock:raw.clock===true};
+ return {inputChannel:integer(raw.inputChannel,0,16,0),inputTranspose:integer(raw.inputTranspose,-12,12,0),sustainCC:integer(raw.sustainCC,0,119,64),controlCC:integer(raw.controlCC,0,119,80),controlAction:PERFORMANCE_ACTIONS.some(([id])=>id===raw.controlAction)?raw.controlAction:'off',channels:d.channels.map((v,i)=>integer(raw.channels?.[i],0,16,v)),clock:raw.clock===true};
 }
 export const performanceChannel=(prefs,part)=>normalizeMidiPrefs(prefs).channels[part]||0;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -16,9 +17,15 @@ export function decodeMidi(data,prefs=defaultMidiPrefs()){
  if(cmd===0x80||(cmd===0x90&&b===0))return {kind:'off',channel,rawNote:a,allowed};
  if(!allowed)return null;
  if(cmd===0x90)return {kind:'on',channel,rawNote:a,note:clamp(a+prefs.inputTranspose,0,127),velocity:b/127};
- if(cmd===0xb0){if(a===prefs.sustainCC)return {kind:'sustain',channel,on:b>=64};if(a===120||a===123)return {kind:'panic',channel}}
+ if(cmd===0xb0){if(a===prefs.sustainCC)return {kind:'sustain',channel,on:b>=64};if(a===120||a===123)return {kind:'panic',channel};if(prefs.controlAction&&prefs.controlAction!=='off'&&a===prefs.controlCC)return {kind:'control',channel,cc:a,on:b>=64,action:prefs.controlAction}}
  if(cmd===0xe0)return {kind:'bend',channel,value:clamp((a+b*128-8192)/8192*2,-2,2)};
  return null;
+}
+// Rising edge only. Repeated values from held footswitches never retrigger.
+export class MidiControlLatch{
+ constructor(){this.held=new Set()}
+ receive(port,channel,cc,on){const key=JSON.stringify([port,channel,cc]);if(!on){this.held.delete(key);return false}if(this.held.has(key))return false;this.held.add(key);return true}
+ clear(port,channel){for(const key of this.held){const [p,c]=JSON.parse(key);if((port==null||p===port)&&(channel==null||c===channel))this.held.delete(key)}}
 }
 export class MidiRouter{
  constructor({now=()=>performance.now(),setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id),onError=()=>{}}={}){

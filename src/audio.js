@@ -1,7 +1,8 @@
-import {VOICES,frequency,clamp} from './music.js?v=18';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=18';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=18';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=18';
+import {VOICES,clamp} from './music.js?v=19';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=19';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=19';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=19';
+import {tunedFrequency} from './scale-tuning.js?v=19';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null}
  async init(state,offlineContext=null){
@@ -21,7 +22,7 @@ export class Synth{
  note(part,n,velocity,s,{when,duration,id,voice,group='live'}={}){
   if(!this.ctx||this.ctx.state==='closed')return;const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),p=s.parts[part];if(!p?.enabled||p.muted||((part<10?s.parts.slice(0,10):s.parts.slice(10)).some(x=>x.solo)&&!p.solo))return;const v=resolvePatch(voice??p.voice,voice==null?p.patch:undefined),gain=c.createGain(),filter=c.createBiquadFilter();if(!this.offline&&this.all.size>96){const oldest=this.all.values().next().value;this.release(oldest,.04)}
   const key=id??Symbol();if(this.notes.has(key))this.release(this.notes.get(key),.025);const obj={key,gain,nodes:[],release:v.release,when:t,group,pitches:[]};if(!this.offline){this.notes.set(key,obj);this.all.add(obj);}filter.type='lowpass';filter.frequency.value=v.cutoff;filter.Q.value=v.resonance;gain.connect(filter).connect(this.parts[part].gain);obj.filter=filter;
-  const f=frequency(clamp(n+(p.octave||0)*12,0,127),s.tune);const amp=.16*clamp(1-v.velocity+v.velocity*velocity,.02,1);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+v.attack);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*v.sustain),t+v.attack+v.decay);
+  const f=tunedFrequency(clamp(n+(p.octave||0)*12,0,127),s.tune,s.scale);const amp=.16*clamp(1-v.velocity+v.velocity*velocity,.02,1);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+v.attack);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*v.sustain),t+v.attack+v.decay);
   const osc=(type,ratio=1,vol=1,detune=0)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f*ratio;const cents=detune+(ratio===1?0:v.detune);o.detune.value=cents+this.bend;obj.pitches.push({node:o,cents});g.gain.value=vol;o.connect(g).connect(gain);o.start(t);obj.nodes.push(o);if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}return o};
   const profile=physicalProfile(v.model,v.color,velocity,v.articulation);
   if(profile){

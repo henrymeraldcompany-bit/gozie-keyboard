@@ -89,14 +89,14 @@ const fields={
  style:['style','userStyle','tempo','variation','dynamics','custom'],
  mixer:['master','reverb','delay'],
  accompaniment:['acmp','metro','loop','pads'],
- keyboard:['transpose','octave','tune','split','splitEnabled','fingering','sustain','harmony','arpeggio','mono'],
+ keyboard:['transpose','octave','tune','scale','split','splitEnabled','fingering','sustain','harmony','arpeggio','mono'],
  midi:['midiPrefs'],
  vocal:['vocalPrefs'],
 };
 const partFields={voices:['voice','enabled','octave','patch','patchName'],mixer:['volume','pan','muted','solo','mix']};
 function assignFields(target,source,keys){for(const key of keys){if(Object.hasOwn(source,key)&&source[key]!==undefined)target[key]=clone(source[key]);else delete target[key]}}
 export function registrationRecall(current,saved,freeze){
- const target=clone(saved);target.patchBank=clone(current.patchBank||[]);
+ const target=clone(saved);target.patchBank=clone(current.patchBank||[]);target.scaleBank=clone(current.scaleBank||[]);
  if(!freeze?.enabled)return target;
  for(const category of freeze.categories||[]){
   if(fields[category])assignFields(target,current,fields[category]);
