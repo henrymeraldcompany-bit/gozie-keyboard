@@ -93,7 +93,7 @@ const fields={
  midi:['midiPrefs'],
  vocal:['vocalPrefs'],
 };
-const partFields={voices:['voice','enabled','octave','patch','patchName'],mixer:['volume','pan','muted','solo','mix','compressor']};
+const partFields={voices:['voice','enabled','octave','patch','patchName','expression'],mixer:['volume','pan','muted','solo','mix','compressor']};
 function assignFields(target,source,keys){for(const key of keys){if(Object.hasOwn(source,key)&&source[key]!==undefined)target[key]=clone(source[key]);else delete target[key]}}
 export function registrationRecall(current,saved,freeze){
  const target=clone(saved);target.patchBank=clone(current.patchBank||[]);target.scaleBank=clone(current.scaleBank||[]);target.otsOverrides=clone(current.otsOverrides||{});

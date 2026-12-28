@@ -1,11 +1,12 @@
-import {VOICES,clamp} from './music.js?v=25';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=25';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=25';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=25';
-import {tunedFrequency} from './scale-tuning.js?v=25';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=25';
+import {VOICES,clamp} from './music.js?v=26';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=26';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=26';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=26';
+import {tunedFrequency} from './scale-tuning.js?v=26';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=26';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=26';
 export class Synth{
- constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null}
+ constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.modulation=0;this.localPressure=0}
  async init(state,offlineContext=null){
   if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();
    // Independent final mix routes let a mic enter the recorder without being
@@ -20,13 +21,15 @@ export class Synth{
    for(let i=10;i<26;i++)this.parts[i].gain.gain.value=0}
   if(!this.offline&&this.ctx.state!=='running')await this.ctx.resume();this.update(state);return this.ctx
  }
- update(s){this.drumSetup=normalizeDrumSetup(s.drumKit);if(!this.ctx)return;const t=this.ctx.currentTime;for(const bus of this.masterBuses)updateMasterBus(bus,s.masterFX,t,this.offline);this.master.gain.setTargetAtTime(s.master*.8,t,.015);this.wet.gain.setTargetAtTime(s.reverb*.55,t,.025);this.delayWet.gain.setTargetAtTime(s.delay*.45,t,.025);const solo=s.parts.some(p=>p.solo);s.parts.forEach((p,i)=>{const a=this.parts[i];a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)})}
+ update(s){this.drumSetup=normalizeDrumSetup(s.drumKit);if(!this.ctx)return;const t=this.ctx.currentTime;for(const bus of this.masterBuses)updateMasterBus(bus,s.masterFX,t,this.offline);this.master.gain.setTargetAtTime(s.master*.8,t,.015);this.wet.gain.setTargetAtTime(s.reverb*.55,t,.025);this.delayWet.gain.setTargetAtTime(s.delay*.45,t,.025);const solo=s.parts.some(p=>p.solo);s.parts.forEach((p,i)=>{const a=this.parts[i];a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)});for(const o of this.all)if(o.expressive&&!o.releasing)this.applyExpression(o,s.parts[o.part]?.expression,t)}
  mix(a,p,t){const m=resolveMix(p.mix);for(const k of ['low','mid','high'])a[k].gain.setTargetAtTime(m[k],t,.025);a.rev.gain.setTargetAtTime(m.reverbSend,t,.025);a.del.gain.setTargetAtTime(m.delaySend,t,.025);a.insert.update(p.compressor,this.offline)}
- note(part,n,velocity,s,{when,duration,id,voice,group='live'}={}){
+ note(part,n,velocity,s,{when,duration,id,voice,group='live',expressive=false,pressure,legatoFrom}={}){
   if(!this.ctx||this.ctx.state==='closed')return;const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),p=s.parts[part];if(!p?.enabled||p.muted||((part<10?s.parts.slice(0,10):s.parts.slice(10)).some(x=>x.solo)&&!p.solo))return;const v=resolvePatch(voice??p.voice,voice==null?p.patch:undefined),gain=c.createGain(),filter=c.createBiquadFilter();if(!this.offline&&this.all.size>96){const oldest=this.all.values().next().value;this.release(oldest,.04)}
-  const key=id??Symbol();if(this.notes.has(key))this.release(this.notes.get(key),.025);const obj={key,gain,nodes:[],release:v.release,when:t,group,pitches:[]};if(!this.offline){this.notes.set(key,obj);this.all.add(obj);}filter.type='lowpass';filter.frequency.value=v.cutoff;filter.Q.value=v.resonance;gain.connect(filter).connect(this.parts[part].gain);obj.filter=filter;
-  const f=tunedFrequency(clamp(n+(p.octave||0)*12,0,127),s.tune,s.scale);const amp=.16*clamp(1-v.velocity+v.velocity*velocity,.02,1);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+v.attack);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*v.sustain),t+v.attack+v.decay);
-  const osc=(type,ratio=1,vol=1,detune=0)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f*ratio;const cents=detune+(ratio===1?0:v.detune);o.detune.value=cents+this.bend;obj.pitches.push({node:o,cents});g.gain.value=vol;o.connect(g).connect(gain);o.start(t);obj.nodes.push(o);if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}return o};
+  const expr=expressive&&part<4?resolveExpression(p.expression):null;if(expr)velocity=expressiveVelocity(velocity,expr);const key=id??Symbol();if(this.notes.has(key))this.release(this.notes.get(key),.025);const obj={key,gain,nodes:[],release:v.release,when:t,group,pitches:[],part,note:n,expressive:!!expr,exprPrefs:expr,pressure:pressure??this.localPressure,externalPressure:pressure!==undefined};if(!this.offline){this.notes.set(key,obj);this.all.add(obj);}filter.type='lowpass';filter.frequency.value=v.cutoff;filter.Q.value=v.resonance;if(expr){obj.exprGain=c.createGain();gain.connect(obj.exprGain).connect(filter)}else gain.connect(filter);filter.connect(this.parts[part].gain);obj.filter=filter;
+  const f=tunedFrequency(clamp(n+(p.octave||0)*12,0,127),s.tune,s.scale),legato=expr?.legato&&Number.isFinite(legatoFrom),f0=legato?tunedFrequency(clamp(legatoFrom+(p.octave||0)*12,0,127),s.tune,s.scale):f,attack=legato?Math.min(v.attack,.008):v.attack;
+  const setFrequency=(o,ratio)=>{o.frequency.value=f*ratio;if(legato&&expr.glide>0){o.frequency.setValueAtTime(f0*ratio,t);o.frequency.exponentialRampToValueAtTime(f*ratio,t+expr.glide)}};
+  const amp=.16*clamp(1-v.velocity+v.velocity*velocity,.02,1);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+attack);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*v.sustain),t+attack+v.decay);
+  const osc=(type,ratio=1,vol=1,detune=0)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;setFrequency(o,ratio);const cents=detune+(ratio===1?0:v.detune);o.detune.value=cents+this.bend;obj.pitches.push({node:o,cents});g.gain.value=vol;o.connect(g).connect(gain);o.start(t);obj.nodes.push(o);if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}return o};
   const profile=physicalProfile(v.model,v.color,velocity,v.articulation);
   if(profile){
    const sum=c.createGain();sum.connect(gain);
@@ -35,7 +38,7 @@ export class Synth{
    }
    for(const {ratio,level,decay} of profile.partials){
     if(f*ratio>=c.sampleRate*.46)continue;
-    const o=c.createOscillator(),g=c.createGain();o.frequency.value=f*ratio;o.detune.value=this.bend+(ratio===1?0:v.detune);obj.pitches.push({node:o,cents:ratio===1?0:v.detune});g.gain.setValueAtTime(level,t);if(decay)g.gain.setTargetAtTime(.00001,t,decay);o.connect(g).connect(sum);o.start(t);obj.nodes.push(o);
+    const o=c.createOscillator(),g=c.createGain();setFrequency(o,ratio);o.detune.value=this.bend+(ratio===1?0:v.detune);obj.pitches.push({node:o,cents:ratio===1?0:v.detune});g.gain.setValueAtTime(level,t);if(decay)g.gain.setTargetAtTime(.00001,t,decay);o.connect(g).connect(sum);o.start(t);obj.nodes.push(o);
     if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}
    }
    if(profile.noise){
@@ -44,7 +47,7 @@ export class Synth{
    }
   }else switch(v.model){
    case 'piano':osc('triangle',1,.82);osc('sine',2,.24+v.color*.06);osc('sine',3.002,.1);osc('sine',4.015,.045);break;
-   case 'fm':{const carrier=osc('sine',1,.9),mod=c.createOscillator(),index=c.createGain();mod.frequency.value=f*v.fmRatio;mod.detune.value=this.bend;obj.pitches.push({node:mod,cents:0});index.gain.setValueAtTime(f*v.fmIndex,t);index.gain.linearRampToValueAtTime(f*v.fmIndex*.08,t+.45);mod.connect(index).connect(carrier.frequency);mod.start(t);obj.nodes.push(mod);osc('sine',1,.13,3);break}
+   case 'fm':{const carrier=osc('sine',1,.9),mod=c.createOscillator(),index=c.createGain();setFrequency(mod,v.fmRatio);mod.detune.value=this.bend;obj.pitches.push({node:mod,cents:0});index.gain.setValueAtTime(f*v.fmIndex,t);index.gain.linearRampToValueAtTime(f*v.fmIndex*.08,t+.45);mod.connect(index).connect(carrier.frequency);mod.start(t);obj.nodes.push(mod);osc('sine',1,.13,3);break}
    case 'organ':[1,2,3,4,6].forEach((r,i)=>osc('sine',r,[.75,.32,.18,.17,.07][i]*(1+(i?v.color*.17:0))));break;
    case 'pluck':osc('triangle',1,.9);osc('sine',2,.25);osc('sine',3,.12+v.color*.04);break;
    case 'bass':osc(v.color>1?'sawtooth':'triangle',1,.75);osc('sine',.5,.25);break;
@@ -54,15 +57,26 @@ export class Synth{
    case 'custom':osc(v.wave,1,1-v.osc2*.5,-v.detune/2);if(v.osc2>0)osc(v.wave2,1,v.osc2,v.detune/2);break;
    default:osc('triangle');
   }
+  if(expr)this.applyExpression(obj,expr,t,true);
   if(duration!=null)this.release(obj,v.release,t+duration);
   return obj
  }
+ applyExpression(obj,raw,t=this.ctx?.currentTime??0,immediate=false){if(!obj?.expressive||obj.releasing||!this.ctx)return;const p=resolveExpression(raw),signal=expressionSignal(p,this.modulation,obj.pressure),signature=JSON.stringify(signal);obj.exprPrefs=p;if(obj.exprSignature===signature&&!immediate)return;obj.exprSignature=signature;const time=Math.max(t,obj.when);
+  const update=(param,v)=>{if(immediate)param.setValueAtTime(v,time);else param.setTargetAtTime(v,time,.015)};
+  update(obj.exprGain.gain,signal.gain);
+  if(signal.depth>0&&!obj.exprLFO){const lfo=this.ctx.createOscillator(),depth=this.ctx.createGain();lfo.frequency.value=signal.rate;depth.gain.value=0;lfo.connect(depth);for(const {node} of obj.pitches)depth.connect(node.detune);lfo.start(time);obj.nodes.push(lfo);obj.exprLFO=lfo;obj.exprDepth=depth}
+  if(obj.exprLFO){update(obj.exprLFO.frequency,signal.rate);update(obj.exprDepth.gain,signal.depth)}
+ }
+ setModulation(value){this.modulation=clamp(Number.isFinite(value)?value:0,0,1);if(this.ctx)for(const o of this.all)this.applyExpression(o,o.exprPrefs)}
+ setLocalPressure(value){this.localPressure=clamp(Number.isFinite(value)?value:0,0,1);if(this.ctx)for(const o of this.all)if(o.expressive&&!o.externalPressure){o.pressure=this.localPressure;this.applyExpression(o,o.exprPrefs)}}
+ setPressure(key,value){const o=this.notes.get(key);if(!o?.expressive)return;o.pressure=clamp(Number.isFinite(value)?value:0,0,1);this.applyExpression(o,o.exprPrefs)}
+ cleanupNote(o){o.gain.disconnect();o.exprGain?.disconnect();o.exprDepth?.disconnect();o.filter?.disconnect()}
  release(obj,release=obj?.release??.15,time){if(!obj||obj.releasing||!this.ctx)return;obj.releasing=true;const t=Math.max(this.ctx.currentTime,obj.when,time??0),end=t+Math.max(.02,release);try{obj.gain.gain.cancelAndHoldAtTime(t)}catch{obj.gain.gain.cancelScheduledValues(t)}obj.gain.gain.setTargetAtTime(.00001,t,Math.max(.008,release/5));for(const n of obj.nodes){try{n.stop(end+.07)}catch{}}
-  if(this.offline)return;if(this.notes.get(obj.key)===obj)this.notes.delete(obj.key);setTimeout(()=>{this.all.delete(obj);obj.gain.disconnect();obj.filter?.disconnect()},Math.max(0,(end-this.ctx.currentTime)*1000+100))}
+  if(this.offline)return;if(this.notes.get(obj.key)===obj)this.notes.delete(obj.key);setTimeout(()=>{this.all.delete(obj);this.cleanupNote(obj)},Math.max(0,(end-this.ctx.currentTime)*1000+100))}
  pitchBend(semitones){this.bend=100*clamp(semitones,-2,2);if(this.ctx)for(const o of this.all)for(const {node,cents} of o.pitches)node.detune.setTargetAtTime(cents+this.bend,this.ctx.currentTime,.02)}
  off(key){this.release(this.notes.get(key))}
  updateSong(tracks){if(!this.ctx)return;const t=this.ctx.currentTime,solo=tracks.some(p=>p.solo);tracks.forEach((p,i)=>{const a=this.parts[10+i];if(!a)return;a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)})}
- stopGroup(group){if(!this.ctx)return;const t=this.ctx.currentTime;for(const o of [...this.all]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);for(const n of o.nodes){try{n.stop(t+.025)}catch{}}}catch{}this.notes.delete(o.key);this.all.delete(o);setTimeout(()=>{try{o.gain.disconnect();o.filter?.disconnect()}catch{}},40)}for(const o of [...this.drums]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);o.source.stop(t+.02)}catch{}this.drums.delete(o)}}
+ stopGroup(group){if(!this.ctx)return;const t=this.ctx.currentTime;for(const o of [...this.all]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);for(const n of o.nodes){try{n.stop(t+.025)}catch{}}}catch{}this.notes.delete(o.key);this.all.delete(o);setTimeout(()=>{try{this.cleanupNote(o)}catch{}},40)}for(const o of [...this.drums]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);o.source.stop(t+.02)}catch{}this.drums.delete(o)}}
  panic(){this.stopGroup()}
  drum(n,velocity,when,duration=.14,part=4,group='live'){
   if(!this.ctx||!this.parts[part])return;

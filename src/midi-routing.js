@@ -1,23 +1,26 @@
 // Web MIDI routing is intentionally separate from Web Audio and offline WAV.
 export const PERFORMANCE_CHANNELS=[1,2,3,4,10,5,6,7,8,0];
 export const PERFORMANCE_ACTIONS=[['off','Off'],['start','Start / Stop'],['fill','Fill'],['regSeqNext','Registration next'],['regSeqPrev','Registration previous'],['acmp','Accompaniment toggle']];
-export const defaultMidiPrefs=()=>({inputChannel:0,inputTranspose:0,sustainCC:64,controlCC:80,controlAction:'off',channels:[...PERFORMANCE_CHANNELS],clock:false});
+export const defaultMidiPrefs=()=>({inputChannel:0,inputTranspose:0,sustainCC:64,controlCC:80,controlAction:'off',modulationCC:1,pressureMode:'off',channels:[...PERFORMANCE_CHANNELS],clock:false});
 const integer=(n,min,max,def)=>Number.isInteger(n)&&n>=min&&n<=max?n:def;
 export function normalizeMidiPrefs(raw){
  const d=defaultMidiPrefs();if(!raw||typeof raw!=='object')return d;
- return {inputChannel:integer(raw.inputChannel,0,16,0),inputTranspose:integer(raw.inputTranspose,-12,12,0),sustainCC:integer(raw.sustainCC,0,119,64),controlCC:integer(raw.controlCC,0,119,80),controlAction:PERFORMANCE_ACTIONS.some(([id])=>id===raw.controlAction)?raw.controlAction:'off',channels:d.channels.map((v,i)=>integer(raw.channels?.[i],0,16,v)),clock:raw.clock===true};
+ return {inputChannel:integer(raw.inputChannel,0,16,0),inputTranspose:integer(raw.inputTranspose,-12,12,0),sustainCC:integer(raw.sustainCC,0,119,64),controlCC:integer(raw.controlCC,0,119,80),controlAction:PERFORMANCE_ACTIONS.some(([id])=>id===raw.controlAction)?raw.controlAction:'off',modulationCC:integer(raw.modulationCC,-1,119,1),pressureMode:['off','channel','poly','both'].includes(raw.pressureMode)?raw.pressureMode:'off',channels:d.channels.map((v,i)=>integer(raw.channels?.[i],0,16,v)),clock:raw.clock===true};
 }
 export const performanceChannel=(prefs,part)=>normalizeMidiPrefs(prefs).channels[part]||0;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export function decodeMidi(data,prefs=defaultMidiPrefs()){
- if(!data||data.length<3||!Number.isInteger(data[0]))return null;
+ if(!data||data.length<2||!Number.isInteger(data[0]))return null;
  const [status,a,b]=data,cmd=status&0xf0,channel=(status&15)+1;
- if(!Number.isInteger(a)||a<0||a>127||!Number.isInteger(b)||b<0||b>127)return null;
+ if(!Number.isInteger(a)||a<0||a>127)return null;
  const allowed=!prefs.inputChannel||prefs.inputChannel===channel;
+ if(cmd===0xd0)return allowed&&['channel','both'].includes(prefs.pressureMode)?{kind:'channelPressure',channel,value:a/127}:null;
+ if(data.length<3||!Number.isInteger(b)||b<0||b>127)return null;
  if(cmd===0x80||(cmd===0x90&&b===0))return {kind:'off',channel,rawNote:a,allowed};
  if(!allowed)return null;
  if(cmd===0x90)return {kind:'on',channel,rawNote:a,note:clamp(a+prefs.inputTranspose,0,127),velocity:b/127};
- if(cmd===0xb0){if(a===prefs.sustainCC)return {kind:'sustain',channel,on:b>=64};if(a===120||a===123)return {kind:'panic',channel};if(prefs.controlAction&&prefs.controlAction!=='off'&&a===prefs.controlCC)return {kind:'control',channel,cc:a,on:b>=64,action:prefs.controlAction}}
+ if(cmd===0xa0&&['poly','both'].includes(prefs.pressureMode))return {kind:'polyPressure',channel,rawNote:a,value:b/127};
+ if(cmd===0xb0){if(a===prefs.sustainCC)return {kind:'sustain',channel,on:b>=64};if(a===120||a===123)return {kind:'panic',channel};if(prefs.controlAction&&prefs.controlAction!=='off'&&a===prefs.controlCC)return {kind:'control',channel,cc:a,on:b>=64,action:prefs.controlAction};if(a===prefs.modulationCC)return {kind:'modulation',channel,cc:a,value:b/127}}
  if(cmd===0xe0)return {kind:'bend',channel,value:clamp((a+b*128-8192)/8192*2,-2,2)};
  return null;
 }
