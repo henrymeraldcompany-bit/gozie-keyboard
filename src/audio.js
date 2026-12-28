@@ -1,8 +1,8 @@
-import {VOICES,clamp} from './music.js?v=23';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=23';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=23';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=23';
-import {tunedFrequency} from './scale-tuning.js?v=23';
+import {VOICES,clamp} from './music.js?v=24';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=24';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=24';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=24';
+import {tunedFrequency} from './scale-tuning.js?v=24';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null}
  async init(state,offlineContext=null){

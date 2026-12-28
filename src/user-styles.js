@@ -1,7 +1,7 @@
 // GOZIE local user-style files, independent from manufacturer/OEM formats.
 // Entries contain only arranger rhythm triggers and original app parameters.
-import {LEGACY_TRACKS,STYLE_TRACKS,normalizeCustomStyles} from './style-creator.js?v=23';
-import {normalizeOTSBank,resolvedOTS,factoryOTS} from './ots.js?v=23';
+import {LEGACY_TRACKS,STYLE_TRACKS,normalizeCustomStyles} from './style-creator.js?v=24';
+import {normalizeOTSBank,resolvedOTS,factoryOTS} from './ots.js?v=24';
 export const USER_STYLE_LIMIT=32,STYLE_FILE_FORMAT='gozie-user-style';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;

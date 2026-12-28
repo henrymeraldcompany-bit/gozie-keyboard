@@ -1,9 +1,9 @@
-import {VOICES,noteName,clamp} from './music.js?v=23';
-import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=23';
-import {renderSequenceWAV} from './wav.js?v=23';
-import {DRUM_KITS,drumName} from './drums.js?v=23';
-import {meterBar,normalizeCues,scoreChannel} from './score.js?v=23';
-import {renderScorePanel,updateScorePanel} from './score-ui.js?v=23';
+import {VOICES,noteName,clamp} from './music.js?v=24';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=24';
+import {renderSequenceWAV} from './wav.js?v=24';
+import {DRUM_KITS,drumName} from './drums.js?v=24';
+import {meterBar,normalizeCues,scoreChannel} from './score.js?v=24';
+import {renderScorePanel,updateScorePanel} from './score-ui.js?v=24';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';
