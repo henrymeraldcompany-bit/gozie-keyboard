@@ -1,8 +1,8 @@
-import {normalizeAudioStyle} from './audio-style.js?v=54';
-import {dedicatedFill,fillDestination} from './arranger-transition.js?v=54';
+import {normalizeAudioStyle} from './audio-style.js?v=55';
+import {dedicatedFill,fillDestination} from './arranger-transition.js?v=55';
 // Original accompaniment editor. Legacy style-wide track overrides remain
 // the source of factory-derived variations until a particular section is edited.
-import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=54';
+import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=55';
 export const STYLE_TRACKS=['kick','snare','hat','crash','bass','chord','pad','phrase'];
 export const LEGACY_TRACKS=['kick','snare','hat','bass','chord'];
 export const STYLE_SECTIONS=[

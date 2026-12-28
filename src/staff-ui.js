@@ -1,5 +1,5 @@
-import {scoreWindow} from './score.js?v=54';
-import {buildStaffMeasure,chooseStaffClef,staffZoom} from './staff-score.js?v=54';
+import {scoreWindow} from './score.js?v=55';
+import {buildStaffMeasure,chooseStaffClef,staffZoom} from './staff-score.js?v=55';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bottom=150,lineGap=12;
 const yPos=p=>bottom-p*lineGap/2;

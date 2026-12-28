@@ -40,3 +40,13 @@ test('new flute defaults retain exact previous playable patches at appended clas
   assert.equal(voiceProgram(id),program);assert.equal(voiceProgram(classic),program);assert.equal(resolvePatch(id,p).model,model);assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Previous original flute',voice:id,patch:p}))[0].patch,resolvePatch(id,p));
  }
 });
+
+test('original brass pressure shapes the focused trumpet and softer ensemble while preserving guarded harmonics',()=>{
+ const soft=sustainedProfile('windbrass',60,.25,1,2),ensemble=sustainedProfile('windbrass',60,.85,1,2),gentle=sustainedProfile('windbrass',60,.25,1,3),trumpet=sustainedProfile('windbrass',60,.85,1,3);
+ assert(energy(ensemble)>energy(soft)*2.5);assert(energy(trumpet)>energy(gentle)*2.5);assert(energy(trumpet)>energy(ensemble)*1.4);assert.equal(ensemble.second[0],0);assert(ensemble.second.slice(1).some(x=>Math.abs(x)>.01));assert(ensemble.secondCents>0&&ensemble.secondCents<6);assert.equal(trumpet.second.length,0);
+ const high=p=>p.main.slice(3).reduce((n,x)=>n+x*x,0)/p.main[0]**2;assert(high(trumpet)>high(gentle)*8);assert(high(ensemble)>high(soft)*8);
+ for(const sr of [22050,44100,48000,96000])for(const n of [36,60,84,110])for(const color of [2,3]){const p=sustainedProfile('windbrass',n,1,1,color,sr),f=440*2**((n-69)/12);assert(p.main[0]>0);for(const [i,x] of p.main.entries())if(x)assert(f*(i+1)<sr*.33);for(const [i,x] of p.second.entries())if(x)assert(f*(i+1)*1.01<sr*.33);const pcm=sustainedPCM(p.main);assert(pcm.every(Number.isFinite));assert(Math.abs(pcm.reduce((n,x)=>n+x,0)/pcm.length)<1e-7)}
+});
+test('brass classic choices preserve original envelopes, model and exact GM program identities',()=>{
+ for(const [id,classic,adsr,color,program] of [[18,57,[.06,.2,.6,.22],2,61],[19,58,[.018,.22,.65,.15],3,56]]){assert.equal(VOICES[id].model,'windbrass');const p=resolvePatch(classic);assert.equal(p.model,'brass');assert.deepEqual([p.attack,p.decay,p.sustain,p.release],adsr);assert.equal(p.color,color);assert.equal(p.cutoff,18000);assert.equal(p.resonance,.707);assert.equal(p.velocity,1);assert.equal(voiceProgram(id),program);assert.equal(voiceProgram(classic),program);assert.equal(resolvePatch(id,p).model,'brass');assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Original brass patch',voice:id,patch:p}))[0].patch,resolvePatch(id,p))}
+});

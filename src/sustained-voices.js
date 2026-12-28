@@ -2,7 +2,7 @@
 // procedural periodic wavetables. No instrument recordings or proprietary coefficient sets.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
 const bump=(f,centre,width)=>1/(1+((f-centre)/width)**2);
-export const SUSTAINED_MODELS=['bowed','sax','drawbar','windflute'];
+export const SUSTAINED_MODELS=['bowed','sax','drawbar','windflute','windbrass'];
 export const MAX_SUSTAINED_WAVES=96;
 export function sustainedProfile(model,note,velocity,articulation=1,color=1,sampleRate=44100,fundamental=440*2**((note-69)/12)){
  if(!SUSTAINED_MODELS.includes(model))return null;
@@ -36,6 +36,17 @@ export function sustainedProfile(model,note,velocity,articulation=1,color=1,samp
   // decays to silence while held. The shared ADSR/bend/glide applies.
   brightnessStart=Math.max(fundamental*1.5,650+1150*hard);
   brightnessHold=Math.max(fundamental*2.1,1900+3300*hard);brightnessTime=.045+.025*(1-register);
+ }else if(model==='windbrass'){
+  // Generic lip/reed excitation into a flared bore: increasing pressure
+  // introduces upper harmonics and progressively opens the bell spectrum.
+  // Softer ensemble spectrum and a small detuned upper layer (no duplicate
+  // fundamental) differ from the more focused solo trumpet.
+  const ensemble=c<2.5,base=ensemble?[1,.48,.34,.23,.16,.11,.075,.052,.034,.025,.015,.01]:[1,.58,.41,.29,.205,.148,.102,.067,.045,.030,.018,.01];
+  main=base.map((q,i)=>{const h=i+1,f=h*fundamental,bell=1+.32*bump(f,900,450)+.48*bump(f,2200,950),bright=(.14+.86*hard)**(i*.60)*(1+c*.018*i);return limit(h)?q*(i?bell*bright:1)*(i%2?-1:1):0});
+  if(ensemble){second=main.map((q,i)=>i&&limit(i+1,1.01)?q*.15:0);secondCents=3.2+register*1.4}
+  noise=(.018+.044*hard)*(.65+.35*a);noiseHz=1550+1350*hard+300*register;motion=ensemble?.045:.025;motionRate=ensemble?3.8:4.9;
+  brightnessStart=Math.max(fundamental*1.65,900+1150*hard);
+  brightnessHold=Math.max(fundamental*2.15,2400+3550*hard);brightnessTime=(ensemble?.060:.035)+.020*(1-register);
  }else{
   // General drawbar ratios, not the registrations of a named organ.
   // A secondary oscillator at f/2 carries only the sub-octave and
