@@ -1,19 +1,19 @@
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=30';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=30';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=30';
-import {normalizeLoopChord} from './chord-loop.js?v=30';
-import {normalizePads} from './pads.js?v=30';
-import {normalizeDrumSetup} from './drums.js?v=30';
-import {normalizeCustomStyles} from './style-creator.js?v=30';
-import {normalizeMidiPrefs} from './midi-routing.js?v=30';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=30';
-import {normalizeVocalPrefs} from './vocal.js?v=30';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=30';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=30';
-import {normalizeDeckPrefs} from './audio-decks.js?v=30';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=30';
-import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=30';
-import {resolveExpression} from './performance-expression.js?v=30';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=31';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=31';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=31';
+import {normalizeLoopChord} from './chord-loop.js?v=31';
+import {normalizePads} from './pads.js?v=31';
+import {normalizeDrumSetup} from './drums.js?v=31';
+import {normalizeCustomStyles} from './style-creator.js?v=31';
+import {normalizeMidiPrefs} from './midi-routing.js?v=31';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=31';
+import {normalizeVocalPrefs} from './vocal.js?v=31';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=31';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=31';
+import {normalizeDeckPrefs} from './audio-decks.js?v=31';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=31';
+import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=31';
+import {resolveExpression} from './performance-expression.js?v=31';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -27,7 +27,7 @@ function setup(x,priorBank=[],priorPads,priorDrums,priorCustom={},priorMidi,prio
  const bounds={style:[0,STYLES.length-1],tempo:[20,300],variation:[0,3],master:[0,1],reverb:[0,1],delay:[0,1],transpose:[-12,12],octave:[-3,3],tune:[415,467],split:[0,127],dynamics:[0,1]};
  for(const [k,[lo,hi]] of Object.entries(bounds))if(own(x,k)){require(num(x[k],lo,hi)&&(!['style','variation','transpose','octave','split'].includes(k)||Number.isInteger(x[k])),k);d[k]=x[k]}
  for(const k of ['splitEnabled','acmp','sustain','harmony','arpeggio','mono','metro','autoFill'])if(own(x,k)){require(typeof x[k]==='boolean',k);d[k]=x[k]}
- if(own(x,'fingering')){require(['fingered','single','onbass','full'].includes(x.fingering),'fingering');d.fingering=x.fingering}
+ if(own(x,'fingering')){require(['fingered','strict','single','onbass','full'].includes(x.fingering),'fingering');d.fingering=x.fingering}
  if(own(x,'loop'))d.loop=chords(x.loop);
  if(own(x,'userStyle')&&x.userStyle!==null){d.userStyle=validateUserStyle(x.userStyle,STYLES);d.style=d.userStyle.sourceFactory}
  d.custom=normalizeCustomStyles(own(x,'custom')?x.custom:priorCustom,STYLES);

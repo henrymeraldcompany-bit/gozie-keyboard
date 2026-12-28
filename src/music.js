@@ -1,28 +1,59 @@
-import {defaultDrumSetup} from './drums.js?v=30';
-import {defaultMidiPrefs} from './midi-routing.js?v=30';
-import {defaultVocalPrefs} from './vocal.js?v=30';
-import {defaultScale} from './scale-tuning.js?v=30';
-import {defaultDeckPrefs} from './audio-decks.js?v=30';
-import {defaultMasterFX} from './dynamics-insert.js?v=30';
+import {defaultDrumSetup} from './drums.js?v=31';
+import {defaultMidiPrefs} from './midi-routing.js?v=31';
+import {defaultVocalPrefs} from './vocal.js?v=31';
+import {defaultScale} from './scale-tuning.js?v=31';
+import {defaultDeckPrefs} from './audio-decks.js?v=31';
+import {defaultMasterFX} from './dynamics-insert.js?v=31';
 export const NOTE_NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 export const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const noteName=n=>NOTE_NAMES[((n%12)+12)%12]+(Math.floor(n/12)-1);
 export const frequency=(n,tune=440)=>tune*2**((n-69)/12);
 export const CHORD_TYPES={major:[0,4,7],minor:[0,3,7],7:[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10],sus4:[0,5,7],sus2:[0,2,7],dim:[0,3,6],aug:[0,4,8],m7b5:[0,3,6,10],dim7:[0,3,6,9],6:[0,4,7,9],m6:[0,3,7,9],add9:[0,2,4,7]};
-export const makeChord=(root=0,type='major',bass=root)=>({root,type,bass,label:NOTE_NAMES[root]+({major:'',minor:'m'}[type]??type),intervals:CHORD_TYPES[type]||CHORD_TYPES.major});
-export function detectChord(notes,mode='fingered'){
- const pcs=[...new Set(notes.map(n=>((n%12)+12)%12))];if(!pcs.length)return null;
- const bass=((Math.min(...notes)%12)+12)%12;
- if(mode==='single'||pcs.length===1)return makeChord(bass,'major');
+export const makeChord=(root=0,type='major',bass=root)=>({root,type,bass,label:NOTE_NAMES[root]+({major:'',minor:'m'}[type]??type)+(bass!==root?'/'+NOTE_NAMES[bass]:''),intervals:CHORD_TYPES[type]||CHORD_TYPES.major});
+export const FINGERING_MODES=[
+ ['fingered','Fingered · easy (classic)'],
+ ['strict','Fingered · strict'],
+ ['single','Single finger · gestures'],
+ ['onbass','Fingered on bass'],
+ ['full','Full keyboard · deliberate chords']
+];
+export const FINGERING_HELP={
+ fingered:'Classic easy mode: one held pitch gives major, two pitches infer minor if the minor third is present, and complete voicings recognize exact chords.',
+ strict:'Three or more distinct pitch classes must exactly match a supported chord. Incomplete or unsupported notes leave the last chord.',
+ single:'The highest held chord-zone key is the root: root alone = major; add its lower semitone = minor; lower whole tone = dominant 7; both = minor 7. Other combinations leave the previous chord.',
+ onbass:'Exact voicings need at least three distinct pitches; the actual lowest key determines slash bass. A separated bass at least seven semitones beneath an exact upper voicing can be a non-chord pedal bass.',
+ full:'All physically held keys participate, regardless of split. Deliberately press at least three distinct pitch classes within 110 ms and hold a complete exact voicing; single melody notes do not re-trigger chords.'
+};
+const pitchClass=n=>((n%12)+12)%12;
+const pitches=notes=>[...new Set(notes.filter(n=>Number.isInteger(n)&&n>=0&&n<=127))].sort((a,b)=>a-b);
+const classes=notes=>[...new Set(notes.map(pitchClass))];
+function exactCandidates(pcs,bass,previous,legacy=false){
  const candidates=[];
  for(const root of pcs)for(const [type,intervals] of Object.entries(CHORD_TYPES)){
-  const tones=intervals.map(i=>(root+i)%12),matches=tones.filter(x=>pcs.includes(x)).length;
-  if(matches===pcs.length&&matches===tones.length)candidates.push({root,type,score:(root===bass?2:0)+tones.length*.1});
+  const tones=intervals.map(x=>pitchClass(root+x));if(tones.length===pcs.length&&tones.every(x=>pcs.includes(x)))candidates.push({root,type,score:(root===bass?2:0)+tones.length*.1+(!legacy&&previous?.root===root&&previous?.type===type ? .5 : 0)});
  }
- candidates.sort((a,b)=>b.score-a.score);
- if(candidates.length){const c=candidates[0];return makeChord(c.root,c.type,mode==='onbass'?bass:c.root)}
- return pcs.length===2?makeChord(bass,pcs.includes((bass+3)%12)?'minor':'major'):null;
+ candidates.sort((a,b)=>b.score-a.score);return candidates[0]||null
+}
+export function detectChord(notes,mode='fingered',previous=null){
+ const ns=pitches(notes);if(!ns.length)return null;const pcs=classes(ns),bass=pitchClass(ns[0]);
+ if(mode==='single'){
+  const high=ns.at(-1),root=pitchClass(high),d=ns.slice(0,-1).map(n=>high-n);
+  if(d.some(x=>x!==1&&x!==2))return null;
+  return makeChord(root,d.includes(1)?(d.includes(2)?'m7':'minor'):d.includes(2)?'7':'major')
+ }
+ if(mode==='fingered'){
+  // Keep the original permissive defaults and original input-order tie breaks.
+  const oldPC=[...new Set(notes.filter(n=>Number.isInteger(n)&&n>=0&&n<=127).map(pitchClass))];
+  if(oldPC.length===1)return makeChord(bass,'major');
+  const c=exactCandidates(oldPC,bass,null,true);if(c)return makeChord(c.root,c.type);
+  return oldPC.length===2?makeChord(bass,oldPC.includes(pitchClass(bass+3))?'minor':'major'):null
+ }
+ if(pcs.length<3)return null;
+ if(mode==='onbass'&&ns.length>=4&&ns[1]-ns[0]>=7){
+  const upper=classes(ns.slice(1));if(upper.length>=3&&!upper.includes(bass)){const c=exactCandidates(upper,pitchClass(ns[1]),previous);if(c)return makeChord(c.root,c.type,bass)}
+ }
+ const c=exactCandidates(pcs,bass,previous);return c?makeChord(c.root,c.type,mode==='onbass'?bass:c.root):null
 }
 export const VOICES=[
  ['Concert Piano','Keys','piano',.008,.3,.18,.24,0],['Warm Piano','Keys','piano',.01,.55,.28,.38,1],['Bright Piano','Keys','piano',.005,.22,.12,.18,2],
@@ -70,7 +101,7 @@ export const STYLES=[
 export const PARTS=['Right 1','Right 2','Right 3','Left','Drums','Bass','Chords','Pad','Phrase','Metronome'];
 export const defaultParts=()=>PARTS.map((name,i)=>({name,voice:[0,15,6,9,0,12,9,24,20,0][i],enabled:[true,false,false,true,true,true,true,true,true,true][i],volume:[.8,.53,.52,.65,.8,.65,.53,.36,.35,.45][i],pan:0,octave:0,muted:false,solo:false}));
 export const defaultState=()=>({parts:defaultParts(),drumKit:defaultDrumSetup(),midiPrefs:defaultMidiPrefs(),vocalPrefs:defaultVocalPrefs(),style:0,userStyle:null,tempo:108,variation:0,master:.68,masterFX:defaultMasterFX(),reverb:.23,delay:.07,transpose:0,octave:0,tune:440,scale:defaultScale(),scaleBank:[],otsOverrides:{},otsSnapshot:null,otsLink:false,autoFill:false,deckPrefs:defaultDeckPrefs(),split:60,splitEnabled:true,acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
-export {patternEvents} from './style-creator.js?v=30';
+export {patternEvents} from './style-creator.js?v=31';
 export const vlq=n=>{let out=[n&127];while((n>>>=7))out.unshift((n&127)|128);return out};
 export function exportMIDI(events,tempo=120){
  const e=[];for(const n of events){const tick=Math.max(0,Math.round(n.start*tempo/60*480)),end=Math.max(tick+1,Math.round((n.start+n.duration)*tempo/60*480)),ch=clamp(n.channel??0,0,15);e.push({t:tick,b:[0x90+ch,clamp(n.note,0,127),clamp(Math.round(n.velocity*127),1,127)]},{t:end,b:[0x80+ch,clamp(n.note,0,127),0]})}
