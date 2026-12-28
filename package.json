@@ -1,1 +1,1 @@
-{"name":"gozie-keyboard","version":"0.51.0","type":"module","private":true,"scripts":{"test":"node scripts/release-manifest.mjs --check && node --test test/*.test.js","release:manifest":"node scripts/release-manifest.mjs"}}
+{"name":"gozie-keyboard","version":"0.52.0","type":"module","private":true,"scripts":{"test":"node scripts/release-manifest.mjs --check && node --test test/*.test.js","release:manifest":"node scripts/release-manifest.mjs"}}
