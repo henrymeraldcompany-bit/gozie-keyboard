@@ -1,17 +1,18 @@
-import {createOutputGuard} from './output-guard.js?v=46';
-import {instrumentProfile} from './expressive-instruments.js?v=46';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=46';
-import {resolveMultisample} from './multisample.js?v=46';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=46';
-import {VOICES,clamp} from './music.js?v=46';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=46';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=46';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=46';
-import {tunedFrequency} from './scale-tuning.js?v=46';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=46';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=46';
+import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=47';
+import {createOutputGuard} from './output-guard.js?v=47';
+import {instrumentProfile} from './expressive-instruments.js?v=47';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=47';
+import {resolveMultisample} from './multisample.js?v=47';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=47';
+import {VOICES,clamp} from './music.js?v=47';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=47';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=47';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=47';
+import {tunedFrequency} from './scale-tuning.js?v=47';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=47';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=47';
 export class Synth{
- constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.modulation=0;this.localPressure=0}
+ constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.sustainedWaves=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){
   if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();
    // Independent final mix routes let a mic enter the recorder without being
@@ -73,6 +74,16 @@ export class Synth{
    }
    if(!this.hammerBuffer){const data=hammerNoise(c.sampleRate);this.hammerBuffer=c.createBuffer(1,data.length,c.sampleRate);this.hammerBuffer.copyToChannel(data,0)}
    const src=c.createBufferSource(),band=c.createBiquadFilter(),strike=c.createGain();src.buffer=this.hammerBuffer;band.type='bandpass';band.frequency.value=model.noiseHz;band.Q.value=.8;strike.gain.setValueAtTime(model.noise,t);strike.gain.setTargetAtTime(.00001,t,model.noiseDecay);src.connect(band).connect(strike).connect(sum);src.start(t);src.stop(t+model.noiseSeconds);obj.nodes.push(src);
+  }else if(SUSTAINED_MODELS.includes(v.model)){
+   const x=sustainedProfile(v.model,n+(p.octave||0)*12,velocity,v.articulation,v.color,c.sampleRate,Math.max(f,f0)),sum=c.createGain(),body=c.createGain();sum.connect(body);
+   if(x.brightnessStart&&x.brightnessHold){const shading=c.createBiquadFilter();shading.type='lowpass';shading.Q.value=.55;shading.frequency.setValueAtTime(x.brightnessStart,t);shading.frequency.setTargetAtTime(x.brightnessHold,t,x.brightnessTime);body.connect(shading).connect(gain)}else body.connect(gain);
+   this.sustainedWaves??=new SustainedWaveCache(c);
+   const wave=(coefficients,ratio,cents)=>{if(!coefficients.some(z=>z!==0))return;const o=c.createBufferSource();o.buffer=this.sustainedWaves.get(coefficients);o.loop=true;const rate=sustainedRate(f*ratio,o.buffer.length,o.buffer.sampleRate);o.playbackRate.value=rate;if(legato&&expr.glide>0){o.playbackRate.setValueAtTime(sustainedRate(f0*ratio,o.buffer.length,o.buffer.sampleRate),t);o.playbackRate.exponentialRampToValueAtTime(rate,t+expr.glide)}o.detune.value=this.bend+cents;obj.pitches.push({node:o,cents});o.connect(sum);o.start(t);obj.nodes.push(o)};
+   wave(x.main,1,0);wave(x.second,x.secondRatio,x.secondCents+v.detune);
+   if(x.motion>0){const motion=c.createOscillator(),depth=c.createGain();sum.gain.value=1-x.motion;motion.frequency.value=v.model==='drawbar'?v.rotaryRate:x.motionRate;depth.gain.value=x.motion;motion.connect(depth).connect(sum.gain);motion.start(t);obj.nodes.push(motion)}
+   if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth);for(const {node} of obj.pitches)depth.connect(node.detune);lfo.start(t);obj.nodes.push(lfo)}
+   if(x.noise>0){const transient=!!x.noiseTail;if(transient&&!this.hammerBuffer){const data=hammerNoise(c.sampleRate);this.hammerBuffer=c.createBuffer(1,data.length,c.sampleRate);this.hammerBuffer.copyToChannel(data,0)}if(!transient&&!this.airBuffer){const data=breathNoise(c.sampleRate);this.airBuffer=c.createBuffer(1,data.length,c.sampleRate);this.airBuffer.copyToChannel(data,0)}
+    const src=c.createBufferSource(),filt=c.createBiquadFilter(),level=c.createGain();src.buffer=transient?this.hammerBuffer:this.airBuffer;src.loop=!transient;filt.type='bandpass';filt.frequency.value=x.noiseHz;filt.Q.value=.85;level.gain.setValueAtTime(x.noise,t);if(transient)level.gain.setTargetAtTime(.00001,t,x.noiseTail);src.connect(filt).connect(level).connect(body);src.start(t);if(transient)src.stop(t+.047);obj.nodes.push(src)}
   }else if(profile){
    const sum=c.createGain();sum.connect(gain);
    if(profile.rotary){

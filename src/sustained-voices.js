@@ -1,0 +1,49 @@
+// Original continuous instrument approximations using bounded, band-limited
+// procedural periodic wavetables. No instrument recordings or proprietary coefficient sets.
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
+const bump=(f,centre,width)=>1/(1+((f-centre)/width)**2);
+export const SUSTAINED_MODELS=['bowed','sax','drawbar'];
+export const MAX_SUSTAINED_WAVES=96;
+export function sustainedProfile(model,note,velocity,articulation=1,color=1,sampleRate=44100,fundamental=440*2**((note-69)/12)){
+ if(!SUSTAINED_MODELS.includes(model))return null;
+ const n=clamp(note,0,127),v=clamp(velocity,0,1),a=clamp(articulation,0,1),c=clamp(color,0,4),register=clamp((n-36)/60,0,1),hard=1-a*(1-v)*.82;
+ let main=[],second=[],secondRatio=1,secondCents=0,noise=0,noiseHz=1600,noiseTail=0,motion=0,motionRate=4,brightnessStart=0,brightnessHold=0,brightnessTime=.05;
+ // Reserve bandwidth for maximum bend, modulation, detune and glide.
+ const limit=(h,f=1)=>fundamental*h*f<sampleRate*.33;
+ if(model==='bowed'){
+  const ensemble=c<1.6,base=[1,.66,.49,.36,.29,.23,.17,.13,.10,.078,.055,.043];
+  main=base.map((q,i)=>{const h=i+1,f=h*fundamental,body=1+.30*bump(f,350,220)+.45*bump(f,1900,850),brightness=(.32+.68*hard)**(i*.39)*(1+c*.045*i);return limit(h)?q*(i?body*brightness:1)*(i%2?-1:1):0});
+  // A second, weaker, detuned upper spectrum produces slow ensemble
+  // beating without a duplicate fundamental or an arbitrary pitch layer.
+  if(ensemble){second=main.map((q,i)=>i?q*.24:0);secondCents=3.1+register*1.7}
+  noise=(.025+.065*hard)*(.65+.35*a);noiseHz=1200+1100*hard+350*register;motion=ensemble?.050:.030;motionRate=ensemble?3.7:4.6;
+  brightnessStart=Math.max(fundamental*1.7,1200+1500*hard);brightnessHold=Math.max(fundamental*2.1,2800+3500*hard);brightnessTime=.065+.05*(1-register);
+ }else if(model==='sax'){
+  // Reed nonlinearity supplies both odd and even harmonics. Broad,
+  // independent bore/bell formants and embouchure pressure shape brightness.
+  const base=[1,.55,.51,.35,.25,.19,.14,.12,.08,.065,.048,.033];
+  main=base.map((q,i)=>{const h=i+1,f=h*fundamental,formant=1+.46*bump(f,750,370)+.60*bump(f,1800,900),bright=(.28+.72*hard)**(i*.46)*(1+c*.04*i);return limit(h)?q*(i?formant*bright:1):0});
+  noise=(.035+.075*hard)*(.60+.40*a);noiseHz=1650+1500*hard;motion=.035;motionRate=4.8;
+  brightnessStart=Math.max(fundamental*1.65,800+1550*hard);brightnessHold=Math.max(fundamental*2.2,2100+3500*hard);brightnessTime=.034+.02*(1-register);
+ }else{
+  // General drawbar ratios, not the registrations of a named organ.
+  // A secondary oscillator at f/2 carries only the sub-octave and
+  // fifth coupler; the exact played fundamental remains in main.
+  const full=c>=2.4,base=full?[1,.64,.51,.38,.28,.20,0,.14]:[1,.46,.30,.19,.10,.06,0,.035];
+  main=base.map((x,i)=>limit(i+1)?x:0);second=[full?.27:.14,0,full?.20:.11];second=second.map((x,i)=>limit(i+1,.5)?x:0);secondRatio=.5;
+  noise=(.025+.055*(a*v+(1-a)*.5));noiseHz=2300;noiseTail=.009;motion=full?.115:.065;motionRate=full?5.8:1.1;
+ }
+ const sum=main.reduce((z,x)=>z+Math.abs(x),0)+second.reduce((z,x)=>z+Math.abs(x),0),norm=Math.max(1,sum*.77);
+ return {main:main.map(x=>x/norm),second:second.map(x=>x/norm),secondRatio,secondCents,noise,noiseHz:Math.min(sampleRate*.40,noiseHz),noiseTail,motion,motionRate,brightnessStart:Math.min(sampleRate*.44,brightnessStart),brightnessHold:Math.min(sampleRate*.44,brightnessHold),brightnessTime}
+}
+export const TABLE_LENGTH=2048;
+// Compile fixed sine basis once; per-note synthesis is multiply/add only.
+// The final sample and first sample share the same periodic boundary.
+const BASIS=Array.from({length:12},(_,h)=>Float32Array.from({length:TABLE_LENGTH},(_,i)=>Math.sin(2*Math.PI*(h+1)*i/TABLE_LENGTH)));
+export function sustainedPCM(partials){const pcm=new Float32Array(TABLE_LENGTH);for(let h=0;h<Math.min(partials.length,BASIS.length);h++){const a=partials[h];if(!a)continue;const sin=BASIS[h];for(let i=0;i<TABLE_LENGTH;i++)pcm[i]+=a*sin[i]}return pcm}
+export const sustainedRate=(hz,length,rate)=>hz*length/rate;
+export class SustainedWaveCache{
+ constructor(context,max=MAX_SUSTAINED_WAVES){this.context=context;this.max=max;this.entries=new Map()}
+ get(partials){const key=JSON.stringify(partials),hit=this.entries.get(key);if(hit){this.entries.delete(key);this.entries.set(key,hit);return hit}
+  const wave=this.context.createBuffer(1,TABLE_LENGTH,this.context.sampleRate);wave.copyToChannel(sustainedPCM(partials),0);this.entries.set(key,wave);if(this.entries.size>this.max)this.entries.delete(this.entries.keys().next().value);return wave}
+}

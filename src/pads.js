@@ -1,4 +1,4 @@
-import {VOICES,clamp} from './music.js?v=46';
+import {VOICES,clamp} from './music.js?v=47';
 const ev=(step,value,velocity=90,length=2)=>({step,value,velocity,length});
 const p=(name,voice,mode,length,events)=>({name,voice,mode,length,events,repeat:false,sync:false});
 export const PAD_BANK_NAMES=['Performance','Rhythmic','Ambient','Bass & Perc'];

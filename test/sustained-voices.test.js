@@ -1,0 +1,23 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {sustainedProfile,SUSTAINED_MODELS,sustainedPCM,sustainedRate,TABLE_LENGTH,SustainedWaveCache,MAX_SUSTAINED_WAVES} from '../src/sustained-voices.js';
+import {VOICES} from '../src/music.js';import {resolvePatch,voicePatchFile,importVoicePatch} from '../src/voice-editor.js';import {voiceProgram,gmVoice} from '../src/sequencer.js';
+const energy=p=>p.main.slice(1).reduce((n,x)=>n+x*x,0)/p.main[0]**2;
+test('original continuous profiles keep exact fundamental, bounded energy, velocity articulation and distinct held models',()=>{
+ for(const model of SUSTAINED_MODELS){const soft=sustainedProfile(model,60,.25),hard=sustainedProfile(model,60,.85),low=sustainedProfile(model,36,.85),high=sustainedProfile(model,100,.85);
+ for(const p of [soft,hard,low,high]){assert(p.main[0]>0);assert(p.main.length<=12);assert(p.main.concat(p.second).reduce((n,x)=>n+Math.abs(x),0)<1.31);assert(p.motion>0&&p.motion<.2);assert(p.noise>0&&p.noiseHz>0);assert(p.main.every(Number.isFinite))}
+ if(model==='drawbar'){assert.deepEqual(soft.main,hard.main);assert.deepEqual(soft.second,hard.second);assert(hard.noise>soft.noise);assert.equal(hard.secondRatio,.5);assert.equal(hard.second[1],0);assert(hard.noiseTail>0)}else{assert(energy(hard)>energy(soft)*1.6);assert.equal(energy(sustainedProfile(model,60,.25,0)),energy(sustainedProfile(model,60,.85,0)));assert(hard.brightnessStart<hard.brightnessHold);assert.equal(hard.noiseTail,0)}
+ }
+ assert(sustainedProfile('bowed',60,.8,1,1).second.length>0);assert.equal(sustainedProfile('bowed',60,.8,1,2).second.length,0);assert.notDeepEqual(sustainedProfile('drawbar',60,.8,1,1).main,sustainedProfile('drawbar',60,.8,1,3).main);
+ assert.equal(sustainedProfile('air',60,.8),null);
+});
+test('procedural period has no DC, exact harmonic placement, sample-rate-invariant pitch and bounded LRU',()=>{
+ const pcm=sustainedPCM([0,.5,-.25]);assert.equal(pcm.length,TABLE_LENGTH);assert(Math.abs(pcm.reduce((n,x)=>n+x,0)/pcm.length)<1e-7);
+ const coefficient=h=>pcm.reduce((sum,x,i)=>sum+x*Math.sin(2*Math.PI*h*i/pcm.length),0)*2/pcm.length;assert(Math.abs(coefficient(1))<1e-6);assert(Math.abs(coefficient(2)-.5)<1e-6);assert(Math.abs(coefficient(3)+.25)<1e-6);for(const sr of [22050,44100,48000,96000])assert(Math.abs(sustainedRate(440,TABLE_LENGTH,sr)*sr/TABLE_LENGTH-440)<1e-9);
+ for(const model of SUSTAINED_MODELS){const p=sustainedProfile(model,110,1,1,3,44100);const f=440*2**((110-69)/12);for(const [i,x] of p.main.entries())if(x!==0)assert(f*(i+1)<44100*.33);for(const [i,x] of p.second.entries())if(x!==0)assert(f*p.secondRatio*(i+1)<44100*.33)}
+ let count=0;const c=new SustainedWaveCache({sampleRate:44100,createBuffer(ch,n,sr){assert.equal(ch,1);assert.equal(n,TABLE_LENGTH);assert.equal(sr,44100);return {id:++count,copyToChannel(w){assert.equal(w.length,n)}}}},3);const old=c.get([1]);assert.equal(c.get([1]),old);c.get([.2]);c.get([.3]);c.get([1]);c.get([.4]);assert.equal(c.entries.size,3);assert.equal(c.get([1]),old);assert.notEqual(c.get([.2]).id,2);assert.equal(MAX_SUSTAINED_WAVES,96);
+});
+test('classic patches preserve legacy envelope/model/program identities and original full patch import',()=>{
+ for(const [id,classic,model,old,adsr,program] of [[15,50,'bowed','strings',[.18,.4,.7,.7],48],[16,51,'bowed','strings',[.08,.2,.72,.3],40],[22,52,'sax','reed',[.04,.22,.65,.23],65],[6,53,'drawbar','organ',[.012,.1,.85,.1],16],[7,54,'drawbar','organ',[.01,.12,.9,.12],17]]){assert.equal(VOICES[id].model,model);const patch=resolvePatch(classic);assert.equal(patch.model,old);assert.deepEqual([patch.attack,patch.decay,patch.sustain,patch.release],adsr);assert.equal(voiceProgram(classic),program);assert.equal(voiceProgram(id),program);assert.equal(resolvePatch(id,patch).model,old);assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Original edited voice',voice:id,patch}))[0].patch,resolvePatch(id,patch));assert.equal(patch.velocity,1)}
+ assert.equal(resolvePatch(6).velocity,.25);assert.equal(resolvePatch(6,{velocity:.8}).velocity,.8);
+ const old=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][Math.floor(p/8)],special={4:3,24:9,33:12};for(let p=0;p<128;p++)assert.equal(gmVoice(p),special[p]??old(p));
+});

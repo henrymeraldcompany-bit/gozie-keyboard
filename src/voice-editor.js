@@ -1,5 +1,5 @@
-import {VOICES} from './music.js?v=46';
-export const MODELS=['piano','fm','organ','pluck','bass','strings','pad','choir','flute','brass','reed','lead','custom','modal','string','rotary','air','grand','steel','tine','fingerbass'];
+import {VOICES} from './music.js?v=47';
+export const MODELS=['piano','fm','organ','pluck','bass','strings','pad','choir','flute','brass','reed','lead','custom','modal','string','rotary','air','grand','steel','tine','fingerbass','bowed','sax','drawbar'];
 export const WAVES=['sine','triangle','square','sawtooth'];
 export const PATCH_PARAMS={
  attack:[.002,2,.002,'Attack (s)'],decay:[.005,3,.005,'Decay (s)'],sustain:[0,1,.01,'Sustain'],release:[.02,4,.02,'Release (s)'],
@@ -11,7 +11,7 @@ export const MIX_PARAMS={low:[-15,15,.5,'Low EQ (dB)'],mid:[-15,15,.5,'Mid EQ (d
 const bounded=(v,def,[min,max])=>typeof v==='number'&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):def;
 export function resolvePatch(voice,edit={}){
  const base=VOICES[voice]||VOICES[0],x=edit&&typeof edit==='object'?edit:{};
- const defaults={...base,cutoff:18000,resonance:.707,fmRatio:base.color>=2?3:2,fmIndex:1.4+base.color*.6,vibrato:0,vibratoRate:5,detune:0,velocity:1,osc2:.3,articulation:1,rotaryRate:base.color>=2?5.8:1.1};
+ const defaults={...base,cutoff:18000,resonance:.707,fmRatio:base.color>=2?3:2,fmIndex:1.4+base.color*.6,vibrato:0,vibratoRate:5,detune:0,velocity:base.model==='drawbar'?.25:1,osc2:.3,articulation:1,rotaryRate:base.color>=2?5.8:1.1};
  const out={...defaults};
  for(const [k,range] of Object.entries(PATCH_PARAMS))out[k]=bounded(x[k],defaults[k],range);
  out.model=MODELS.includes(x.model)?x.model:base.model;out.wave=WAVES.includes(x.wave)?x.wave:'triangle';out.wave2=WAVES.includes(x.wave2)?x.wave2:'sine';return out;
