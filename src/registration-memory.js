@@ -87,13 +87,13 @@ export function stepSequence(m,direction){
 const fields={
  voices:['drumKit'],
  style:['style','userStyle','tempo','variation','dynamics','custom','otsLink','otsSnapshot'],
- mixer:['master','reverb','delay','deckPrefs'],
+ mixer:['master','reverb','delay','deckPrefs','masterFX'],
  accompaniment:['acmp','metro','loop','pads'],
  keyboard:['transpose','octave','tune','scale','split','splitEnabled','fingering','sustain','harmony','arpeggio','mono'],
  midi:['midiPrefs'],
  vocal:['vocalPrefs'],
 };
-const partFields={voices:['voice','enabled','octave','patch','patchName'],mixer:['volume','pan','muted','solo','mix']};
+const partFields={voices:['voice','enabled','octave','patch','patchName'],mixer:['volume','pan','muted','solo','mix','compressor']};
 function assignFields(target,source,keys){for(const key of keys){if(Object.hasOwn(source,key)&&source[key]!==undefined)target[key]=clone(source[key]);else delete target[key]}}
 export function registrationRecall(current,saved,freeze){
  const target=clone(saved);target.patchBank=clone(current.patchBank||[]);target.scaleBank=clone(current.scaleBank||[]);target.otsOverrides=clone(current.otsOverrides||{});
