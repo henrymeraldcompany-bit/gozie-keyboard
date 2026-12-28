@@ -1,8 +1,8 @@
-import {normalizeSampleMapping} from './sample-instruments.js?v=37';
+import {normalizeSampleMapping} from './sample-instruments.js?v=38';
 // One Touch Settings select original factory voice palettes. Each slot is an
 // independent snapshot of the three right-hand voice parts, not the style rhythm.
-import {VOICES,defaultParts,STYLES} from './music.js?v=37';
-import {resolvePatch,PATCH_PARAMS,MODELS,WAVES} from './voice-editor.js?v=37';
+import {VOICES,defaultParts,STYLES} from './music.js?v=38';
+import {resolvePatch,PATCH_PARAMS,MODELS,WAVES} from './voice-editor.js?v=38';
 const clone=x=>JSON.parse(JSON.stringify(x)),int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b,num=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
 const PALETTES=[
  [0,9,22,6],[0,37,19,43],[0,3,24,26],[3,21,40,13],[6,41,19,17],[15,0,42,24],
