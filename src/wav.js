@@ -1,6 +1,6 @@
-import {Synth} from './audio.js?v=31';
-import {sanitizeSong,tempoTimeline,tickToSeconds,songDuration,gmVoice} from './sequencer.js?v=31';
-import {clamp} from './music.js?v=31';
+import {Synth} from './audio.js?v=32';
+import {sanitizeSong,tempoTimeline,tickToSeconds,songDuration,gmVoice} from './sequencer.js?v=32';
+import {clamp} from './music.js?v=32';
 export const WAV_SAMPLE_RATE=44100,MAX_RENDER_SECONDS=180,MAX_RENDER_NOTES=4000;
 export function encodePCM16(channels,sampleRate=WAV_SAMPLE_RATE){
  if(!Array.isArray(channels)||![1,2].includes(channels.length)||!channels[0]?.length||channels.some(x=>x.length!==channels[0].length)||!Number.isInteger(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid PCM data');
@@ -13,7 +13,7 @@ export function encodePCM16(channels,sampleRate=WAV_SAMPLE_RATE){
 export function planAudioRender(input,selectedChannel=null){
  const song=sanitizeSong(input);if(selectedChannel!==null&&(!Number.isInteger(selectedChannel)||selectedChannel<0||selectedChannel>15))throw Error('Invalid channel');
  const timeline=tempoTimeline(song.tempos),solo=song.tracks.some(p=>p.solo),tracks=song.tracks.map((p,i)=>({...p,enabled:true,muted:selectedChannel===null?p.muted||(solo&&!p.solo):i!==selectedChannel,solo:false}));
- const events=song.events.filter(e=>!tracks[e.channel].muted).map(e=>({note:e.note,channel:e.channel,velocity:e.velocity/127,voice:tracks[e.channel].override?tracks[e.channel].voice:gmVoice(e.program),when:.05+tickToSeconds(e.tick,timeline),duration:Math.max(.025,tickToSeconds(e.tick+e.length,timeline)-tickToSeconds(e.tick,timeline))}));
+ const events=song.events.filter(e=>!tracks[e.channel].muted).map(e=>({note:e.note,channel:e.channel,velocity:e.velocity/127,voice:tracks[e.channel].override&&tracks[e.channel].sample?undefined:tracks[e.channel].override?tracks[e.channel].voice:gmVoice(e.program),when:.05+tickToSeconds(e.tick,timeline),duration:Math.max(.025,tickToSeconds(e.tick+e.length,timeline)-tickToSeconds(e.tick,timeline))}));
  if(!events.length)throw Error('No audible notes to export');if(events.length>MAX_RENDER_NOTES)throw Error('WAV render limited to 4,000 notes; use MIDI for larger songs');
  const seconds=tickToSeconds(songDuration(song),timeline)+3;
  if(seconds>MAX_RENDER_SECONDS)throw Error('WAV render limited to 3 minutes; export MIDI for longer songs');

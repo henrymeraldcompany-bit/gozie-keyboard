@@ -93,10 +93,10 @@ const fields={
  midi:['midiPrefs'],
  vocal:['vocalPrefs'],
 };
-const partFields={voices:['voice','enabled','octave','patch','patchName','expression'],mixer:['volume','pan','muted','solo','mix','compressor']};
+const partFields={voices:['voice','enabled','octave','patch','patchName','expression','sample'],mixer:['volume','pan','muted','solo','mix','compressor']};
 function assignFields(target,source,keys){for(const key of keys){if(Object.hasOwn(source,key)&&source[key]!==undefined)target[key]=clone(source[key]);else delete target[key]}}
 export function registrationRecall(current,saved,freeze){
- const target=clone(saved);target.patchBank=clone(current.patchBank||[]);target.scaleBank=clone(current.scaleBank||[]);target.otsOverrides=clone(current.otsOverrides||{});
+ const target=clone(saved);target.patchBank=clone(current.patchBank||[]);target.scaleBank=clone(current.scaleBank||[]);target.otsOverrides=clone(current.otsOverrides||{});target.sampleBank=current.sampleBank||[];
  if(!freeze?.enabled)return target;
  for(const category of freeze.categories||[]){
   if(fields[category])assignFields(target,current,fields[category]);

@@ -1,19 +1,20 @@
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=31';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=31';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=31';
-import {normalizeLoopChord} from './chord-loop.js?v=31';
-import {normalizePads} from './pads.js?v=31';
-import {normalizeDrumSetup} from './drums.js?v=31';
-import {normalizeCustomStyles} from './style-creator.js?v=31';
-import {normalizeMidiPrefs} from './midi-routing.js?v=31';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=31';
-import {normalizeVocalPrefs} from './vocal.js?v=31';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=31';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=31';
-import {normalizeDeckPrefs} from './audio-decks.js?v=31';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=31';
-import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=31';
-import {resolveExpression} from './performance-expression.js?v=31';
+import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=32';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=32';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=32';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=32';
+import {normalizeLoopChord} from './chord-loop.js?v=32';
+import {normalizePads} from './pads.js?v=32';
+import {normalizeDrumSetup} from './drums.js?v=32';
+import {normalizeCustomStyles} from './style-creator.js?v=32';
+import {normalizeMidiPrefs} from './midi-routing.js?v=32';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=32';
+import {normalizeVocalPrefs} from './vocal.js?v=32';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=32';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=32';
+import {normalizeDeckPrefs} from './audio-decks.js?v=32';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=32';
+import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=32';
+import {resolveExpression} from './performance-expression.js?v=32';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -23,7 +24,7 @@ function chords(x){return arr(x,32,'chord sequence').map(c=>{require(object(c)&&
 function setup(x,priorBank=[],priorPads,priorDrums,priorCustom={},priorMidi,priorVocal,priorScaleBank=[],priorDeckPrefs,priorOTS={}){
  require(object(x),'settings');const d=defaultState();
  require(Array.isArray(x.parts)&&x.parts.length===10,'parts');
- d.parts=x.parts.map((p,i)=>{require(object(p)&&int(p.voice,0,VOICES.length-1)&&num(p.volume,0,1)&&num(p.pan,-1,1),'part');const out={...d.parts[i],voice:p.voice,volume:p.volume,pan:p.pan};for(const k of ['enabled','muted','solo'])if(own(p,k)){require(typeof p[k]==='boolean',k);out[k]=p[k]}if(own(p,'octave')){require(int(p.octave,-4,4),'octave');out.octave=p.octave}if(p.patch)out.patch=resolvePatch(p.voice,p.patch);if(p.patchName)out.patchName=name(p.patchName,48);if(p.mix)out.mix=resolveMix(p.mix);if(own(p,'compressor'))out.compressor=resolveCompressor(p.compressor);if(own(p,'expression'))out.expression=resolveExpression(p.expression);return out});
+ d.parts=x.parts.map((p,i)=>{require(object(p)&&int(p.voice,0,VOICES.length-1)&&num(p.volume,0,1)&&num(p.pan,-1,1),'part');const out={...d.parts[i],voice:p.voice,volume:p.volume,pan:p.pan};for(const k of ['enabled','muted','solo'])if(own(p,k)){require(typeof p[k]==='boolean',k);out[k]=p[k]}if(own(p,'octave')){require(int(p.octave,-4,4),'octave');out.octave=p.octave}if(p.patch)out.patch=resolvePatch(p.voice,p.patch);if(p.patchName)out.patchName=name(p.patchName,48);if(p.mix)out.mix=resolveMix(p.mix);if(own(p,'compressor'))out.compressor=resolveCompressor(p.compressor);if(own(p,'expression'))out.expression=resolveExpression(p.expression);if(own(p,'sample')){require(i!==4&&i!==9,'sample part');out.sample=normalizeSampleMapping(p.sample)}return out});
  const bounds={style:[0,STYLES.length-1],tempo:[20,300],variation:[0,3],master:[0,1],reverb:[0,1],delay:[0,1],transpose:[-12,12],octave:[-3,3],tune:[415,467],split:[0,127],dynamics:[0,1]};
  for(const [k,[lo,hi]] of Object.entries(bounds))if(own(x,k)){require(num(x[k],lo,hi)&&(!['style','variation','transpose','octave','split'].includes(k)||Number.isInteger(x[k])),k);d[k]=x[k]}
  for(const k of ['splitEnabled','acmp','sustain','harmony','arpeggio','mono','metro','autoFill'])if(own(x,k)){require(typeof x[k]==='boolean',k);d[k]=x[k]}
@@ -48,7 +49,8 @@ export function validateProject(raw,existing=emptyProject()){
   const legacy=arr(raw.registrations,10,'registrations').map(x=>x==null?null:setup(x));
   registrationMemory=migrateLegacyRegistrations(legacy,raw.version===1?priorMemory:defaultRegistrationMemory());
  }else {require(raw.version===1,'registrations');registrationMemory=copy(priorMemory)}
- return {version:2,settings:setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs,current.settings.vocalPrefs,current.settings.scaleBank,current.settings.deckPrefs,current.settings.otsOverrides),registrationMemory,registrations:legacyRegistrations(registrationMemory),userStyles:normalizeUserStyles(own(raw,'userStyles')?raw.userStyles:raw.version===1?(current.userStyles||[]):[],STYLES),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
+ const settings=setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs,current.settings.vocalPrefs,current.settings.scaleBank,current.settings.deckPrefs,current.settings.otsOverrides);settings.sampleBank=normalizeSampleBank(own(raw.settings,'sampleBank')?raw.settings.sampleBank:raw.version===1?(current.settings.sampleBank||[]):[]);
+ return {version:2,settings,registrationMemory,registrations:legacyRegistrations(registrationMemory),userStyles:normalizeUserStyles(own(raw,'userStyles')?raw.userStyles:raw.version===1?(current.userStyles||[]):[],STYLES),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
 }
 const JOURNAL='gozie-workspace-v2',DB='gozie-keyboard-projects',KEY='workspace';
 const getLocal=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
@@ -61,7 +63,7 @@ export async function openProjectStore(){
  if(!project){const legacy=getLocal('gozie-keyboard-v1'),seq=getLocal('gozie-sequencer-v1');project=emptyProject();try{if(legacy?.settings)project=validateProject({...legacy,version:1},project);if(seq)project.sequencer=sequence(seq)}catch{warning='Older data could not all be migrated; original storage retained.'}}
  let pending=Promise.resolve(),last=rev;
  return {project,warning,mode:db?'IndexedDB':'local storage',save(snapshot,{mirror=true}={}){
-  const entry={rev:last=Math.max(last+1,Date.now()),project:copy(snapshot)};let mirrored=false;
+  const {sampleBank=[],...settings}=snapshot.settings,project=copy({...snapshot,settings});project.settings.sampleBank=sampleBank.map(x=>({...x,mapping:{...x.mapping}}));const entry={rev:last=Math.max(last+1,Date.now()),project};let mirrored=false;
   // A small synchronous journal avoids lost changes during a quick reload; IndexedDB stores larger projects.
   if(mirror){try{localStorage.setItem(JOURNAL,JSON.stringify(entry));mirrored=true}catch{}}
   const task=pending.catch(()=>{}).then(async()=>{if(db){try{await writeDB(db,entry);if(!mirrored)try{localStorage.setItem(JOURNAL,JSON.stringify(entry))}catch{};return true}catch{}}if(mirrored)return true;if(!mirror){try{localStorage.setItem(JOURNAL,JSON.stringify(entry));return true}catch{}}return false});pending=task;return task;
