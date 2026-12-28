@@ -1,9 +1,9 @@
-import {normalizeMultisample} from './multisample.js?v=47';
-import {normalizeSampleMapping} from './sample-instruments.js?v=47';
-import {resolveCompressor} from './dynamics-insert.js?v=47';
-import {VOICES} from './music.js?v=47';
-import {clamp,vlq} from './music.js?v=47';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=47';
+import {normalizeMultisample} from './multisample.js?v=48';
+import {normalizeSampleMapping} from './sample-instruments.js?v=48';
+import {resolveCompressor} from './dynamics-insert.js?v=48';
+import {VOICES} from './music.js?v=48';
+import {clamp,vlq} from './music.js?v=48';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=48';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>({4:3,24:9,33:12})[p]??[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];

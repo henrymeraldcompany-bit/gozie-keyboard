@@ -1,7 +1,8 @@
+import {HELD_ARP_MODES,isHeldArpMode} from './held-arpeggiator.js?v=48';
 // Generic player-input effects. All patterns are bounded and derived at the
 // physical press; no song melodies, proprietary pattern data, or audio fetch.
 export const HARMONY_MODES=[['legacy','Classic minor third (+3)'],['third','Quality-aware diatonic third'],['duet','Next chord tone duet'],['block','Three-note chord voicing'],['octave','Octave doubling'],['echo','Tempo echo']];
-export const ARP_MODES=[['legacy','Classic three-note burst'],['up','Chord tones up'],['down','Chord tones down'],['upDown','Chord tones up-down']];
+export const ARP_MODES=[['legacy','Classic three-note burst'],['up','Chord tones up'],['down','Chord tones down'],['upDown','Chord tones up-down'],...HELD_ARP_MODES];
 export const FX_DIVISIONS=[['quarter','1/4 note'],['eighth','1/8 note'],['triplet','1/8 triplet'],['sixteenth','1/16 note']];
 const divides={quarter:1,eighth:.5,triplet:1/3,sixteenth:.25},clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),num=(x,a,b,d)=>Number.isFinite(x)?clamp(x,a,b):d,integer=(x,a,b,d)=>Number.isInteger(x)&&x>=a&&x<=b?x:d;
 export const defaultKeyboardFX=()=>({harmonyMode:'legacy',arpMode:'legacy',arpDivision:'sixteenth',arpGate:.65,arpCycles:1,echoDivision:'eighth',echoRepeats:3,echoDecay:.55,echoGate:.75});
@@ -21,10 +22,10 @@ export function harmonyPitches(base,chord,transpose,mode){
  default:return [base]
  }
 }
-const interval=(id,bpm)=>60/clamp(Number.isFinite(bpm)?bpm:120,20,300)*divides[id];
+export const arpStepSeconds=(id,bpm)=>60/clamp(Number.isFinite(bpm)?bpm:120,20,300)*divides[id];
 export function arpPattern(base,chord,transpose,velocity,bpm,raw,harmony=[]){
- const p=normalizeKeyboardFX(raw);if(p.arpMode==='legacy')return (harmony.length?harmony:[base]).flatMap(n=>[0,4,7].map((d,j)=>({note:clamp(n+d,0,127),offset:j*.14,duration:.22,velocity}))).sort((a,b)=>a.offset-b.offset);
+ const p=normalizeKeyboardFX(raw);if(isHeldArpMode(p.arpMode))return [];if(p.arpMode==='legacy')return (harmony.length?harmony:[base]).flatMap(n=>[0,4,7].map((d,j)=>({note:clamp(n+d,0,127),offset:j*.14,duration:.22,velocity}))).sort((a,b)=>a.offset-b.offset);
  let notes=chordPool(base,chord,transpose);if(p.arpMode==='down')notes.reverse();else if(p.arpMode==='upDown'&&notes.length>2)notes=[...notes,...notes.slice(1,-1).reverse()];
- const dt=interval(p.arpDivision,bpm);return Array.from({length:notes.length*p.arpCycles},(_,i)=>({note:notes[i%notes.length],offset:i*dt,duration:dt*p.arpGate,velocity}))
+ const dt=arpStepSeconds(p.arpDivision,bpm);return Array.from({length:notes.length*p.arpCycles},(_,i)=>({note:notes[i%notes.length],offset:i*dt,duration:dt*p.arpGate,velocity}))
 }
-export function echoPattern(base,velocity,bpm,raw){const p=normalizeKeyboardFX(raw),dt=interval(p.echoDivision,bpm);return Array.from({length:p.echoRepeats},(_,i)=>({note:base,offset:(i+1)*dt,duration:dt*p.echoGate,velocity:velocity*p.echoDecay**(i+1)}))}
+export function echoPattern(base,velocity,bpm,raw){const p=normalizeKeyboardFX(raw),dt=arpStepSeconds(p.echoDivision,bpm);return Array.from({length:p.echoRepeats},(_,i)=>({note:base,offset:(i+1)*dt,duration:dt*p.echoGate,velocity:velocity*p.echoDecay**(i+1)}))}
