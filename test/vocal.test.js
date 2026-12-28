@@ -47,3 +47,15 @@ test('meter and gate use RMS, hysteresis and hold; quiet input does not open a c
 test('device-ended cleanup releases tracks, removes meter timers and disconnects routes',()=>{
  const r=fixture(),c=r.channel;c.connect(r.stream);c.setMonitoring(true);c.setRecordArmed(true);c.setRecording(true);r.ended();assert.equal(r.endedCalls(),1);assert.equal(r.stopped(),1);assert.equal(c.monitorGain.gain.value,0);assert.equal(c.recordGain.gain.value,0);assert.equal(r.timers.size,0);assert(r.nodes.filter(x=>x!==r.monitorTarget&&x!==r.recordTarget).every(n=>n.dead));stopStream(r.stream);assert.equal(r.stopped(),2);
 });
+
+test('wet worklet loads only explicit connected mode, late load cannot attach after Stop, dry/error releases preserve route opt-in',async()=>{
+ const orig=globalThis.AudioWorkletNode,nodes=[];class FakeWorklet{constructor(){this.outputs=[];this.messages=[];this.port={postMessage:m=>{this.messages.push(m);if(m.type==='dispose')queueMicrotask(()=>this.port.onmessage?.({data:{type:'disposed'}}))},close:()=>{this.closed=true}};nodes.push(this)}connect(n){this.outputs.push(n);return n}disconnect(){this.disconnected=true;this.outputs=[]}}
+ globalThis.AudioWorkletNode=FakeWorklet;
+ try{
+  const r=fixture(),c=r.channel;let loads=0,resolve;const deferred=new Promise(a=>resolve=a);c.ctx.audioWorklet={addModule(){loads++;return deferred}};
+  c.setPrefs({...defaultVocalPrefs(),fxMode:'harmony'});assert.equal(loads,0);c.connect(r.stream);await Promise.resolve();assert.equal(loads,1);assert.equal(c.effectStatus,'loading');assert.equal(c.monitorGain.gain.value,0);c.stop();resolve();await new Promise(r=>setTimeout(r,0));assert.equal(nodes.length,0);assert.equal(c.stream,null);
+  const fresh=fixture(),f=fresh.channel;f.ctx.audioWorklet={addModule:async()=>{loads++}};f.connect(fresh.stream);await Promise.resolve();assert.equal(loads,1);f.setPrefs({...defaultVocalPrefs(),fxMode:'vocoder',fxMix:.75});await new Promise(r=>setTimeout(r,0));assert.equal(f.effectStatus,'active');assert.equal(nodes.length,1);assert.equal(f.dryEffectGain.gain.value,.25);assert.equal(f.wetEffectGain.gain.value,.75);assert.equal(f.monitorGain.gain.value,0);assert.equal(f.recordGain.gain.value,0);assert.equal(nodes[0].messages[0].prefs.fxMode,'vocoder');
+  f.setPrefs({...f.prefs,fxMode:'dry'});await Promise.resolve();assert.equal(f.effectStatus,'dry');assert.equal(f.wetEffectGain.gain.value,0);assert(nodes[0].disconnected);assert(nodes[0].messages.some(m=>m.type==='dispose'));assert(nodes[0].closed);f.stop();
+  const unavailable=fixture(),u=unavailable.channel;u.ctx.audioWorklet={addModule:async()=>{throw Error('fixture module load failed')}};u.setPrefs({...defaultVocalPrefs(),fxMode:'harmony',fxMix:1});u.connect(unavailable.stream);await new Promise(r=>setTimeout(r,0));assert.equal(u.effectStatus,'unavailable');assert.equal(u.dryEffectGain.gain.value,1);assert.equal(u.wetEffectGain.gain.value,0);assert.equal(u.monitorGain.gain.value,0);u.stop()
+ }finally{if(orig===undefined)delete globalThis.AudioWorkletNode;else globalThis.AudioWorkletNode=orig}
+});

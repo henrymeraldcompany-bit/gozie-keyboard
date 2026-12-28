@@ -149,3 +149,7 @@ body.stage-mode #stage{background:#17483f;color:#a2fff0}
 .audio-link-editor{min-width:0}.audio-link-editor .row{flex-wrap:wrap;align-items:center}.audio-link-editor select,.audio-link-editor input{max-width:100%;min-width:0}.pad-queued{outline:1px dashed var(--gold);outline-offset:-2px}
 
 .keyboard-fx-editor{min-width:0}.keyboard-fx-editor .row{flex-wrap:wrap;align-items:center}.keyboard-fx-editor select,.keyboard-fx-editor input{max-width:100%;min-width:0}.keyboard-fx-editor input[type=number]{width:75px}
+
+.vocal-fx-editor{margin:8px 0;min-width:0}.vocal-fx-editor .row{flex-wrap:wrap;align-items:center}.vocal-fx-editor select{max-width:100%;min-width:0}
+
+#micStopBadge{flex:0 0 auto;min-height:20px;padding:2px 5px;font-size:9px}@media (max-width:600px) and (orientation:portrait),(orientation:landscape) and (max-height:600px) and (min-width:600px){#micStopBadge{font-size:7px;padding:2px 3px;min-height:20px}}

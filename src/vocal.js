@@ -1,14 +1,15 @@
+import {defaultVocalFX,normalizeVocalFX} from './vocal-fx-dsp.js?v=40';
 // Local Web Audio vocal processing. Permission and route activation are
 // deliberately session-only and never represented in project preferences.
-export const defaultVocalPrefs=()=>({gain:.8,mute:false,highpass:90,low:0,mid:0,high:0,compressor:true,threshold:-20,ratio:3,gate:false,gateThreshold:-48,reverbSend:0,delaySend:0});
+export const defaultVocalPrefs=()=>({gain:.8,mute:false,highpass:90,low:0,mid:0,high:0,compressor:true,threshold:-20,ratio:3,gate:false,gateThreshold:-48,reverbSend:0,delaySend:0,...defaultVocalFX()});
 export const VOCAL_PARAMETERS={
- gain:['Input gain',0,2,.05],highpass:['High-pass (Hz)',25,300,5],low:['Low EQ (dB)',-12,12,.5],mid:['Mid EQ (dB)',-12,12,.5],high:['High EQ (dB)',-12,12,.5],threshold:['Compressor threshold (dB)',-50,0,1],ratio:['Compressor ratio',1,12,.5],gateThreshold:['Gate threshold (dB)',-80,-20,1],reverbSend:['Vocal reverb',0,1,.05],delaySend:['Vocal delay',0,1,.05],
+ gain:['Input gain',0,2,.05],highpass:['High-pass (Hz)',25,300,5],low:['Low EQ (dB)',-12,12,.5],mid:['Mid EQ (dB)',-12,12,.5],high:['High EQ (dB)',-12,12,.5],threshold:['Compressor threshold (dB)',-50,0,1],ratio:['Compressor ratio',1,12,.5],gateThreshold:['Gate threshold (dB)',-80,-20,1],reverbSend:['Vocal reverb',0,1,.05],delaySend:['Vocal delay',0,1,.05],fxMix:['Harmony / vocoder wet mix',0,1,.05],
 };
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export function normalizeVocalPrefs(raw){
  const d=defaultVocalPrefs();if(!raw||typeof raw!=='object')return d;
  for(const [k,[,min,max]] of Object.entries(VOCAL_PARAMETERS))if(typeof raw[k]==='number'&&Number.isFinite(raw[k]))d[k]=clamp(raw[k],min,max);
- for(const k of ['mute','compressor','gate'])if(typeof raw[k]==='boolean')d[k]=raw[k];return d;
+ for(const k of ['mute','compressor','gate'])if(typeof raw[k]==='boolean')d[k]=raw[k];return {...d,...normalizeVocalFX(raw)};
 }
 export function rmsDb(samples){
  if(!samples?.length)return -100;let sum=0,n=0;
@@ -23,9 +24,15 @@ export function gateDecision(level,threshold,wasOpen,lastAbove,now,enabled=true)
  return {open:false,lastAbove};
 }
 export function stopStream(stream){for(const track of stream?.getTracks?.()||[])try{track.stop()}catch{}}
+const loadedModules=new WeakMap();
+function loadVocalWorklet(ctx){
+ if(!ctx.audioWorklet?.addModule||typeof AudioWorkletNode!=='function')return Promise.reject(Error('AudioWorklet unavailable'));
+ if(!loadedModules.has(ctx)){const loading=Promise.resolve().then(()=>ctx.audioWorklet.addModule(new URL('./vocal-fx-worklet.js?v=40',import.meta.url))).catch(e=>{loadedModules.delete(ctx);throw e});loadedModules.set(ctx,loading)}
+ return loadedModules.get(ctx)
+}
 export class VocalChannel{
- constructor({ctx,monitorTarget,recordTarget,prefs,onLevel=()=>{},onEnded=()=>{},setTimer=(fn,ms)=>setInterval(fn,ms),clearTimer=id=>clearInterval(id),now=()=>performance.now()}){
-  this.ctx=ctx;this.monitorTarget=monitorTarget;this.recordTarget=recordTarget;this.prefs=normalizeVocalPrefs(prefs);this.onLevel=onLevel;this.onEnded=onEnded;this.setTimer=setTimer;this.clearTimer=clearTimer;this.now=now;this.stream=null;this.nodes=[];this.monitor=false;this.masterLevel=1;this.recordArmed=false;this.recording=false;this.level=-100;this.gateOpen=true;this.lastAbove=-Infinity;this.timer=null;this.endedHandlers=[];
+ constructor({ctx,monitorTarget,recordTarget,prefs,onLevel=()=>{},onEnded=()=>{},onEffectStatus=()=>{},setTimer=(fn,ms)=>setInterval(fn,ms),clearTimer=id=>clearInterval(id),now=()=>performance.now()}){
+  this.ctx=ctx;this.monitorTarget=monitorTarget;this.recordTarget=recordTarget;this.prefs=normalizeVocalPrefs(prefs);this.onLevel=onLevel;this.onEnded=onEnded;this.onEffectStatus=onEffectStatus;this.effectStatus='dry';this.effectGeneration=0;this.effectNode=null;this.effectSignature='';this.setTimer=setTimer;this.clearTimer=clearTimer;this.now=now;this.stream=null;this.nodes=[];this.monitor=false;this.masterLevel=1;this.recordArmed=false;this.recording=false;this.level=-100;this.gateOpen=true;this.lastAbove=-Infinity;this.timer=null;this.endedHandlers=[];
  }
  node(method){const n=this.ctx[method]();this.nodes.push(n);return n}
  connect(stream){
@@ -43,7 +50,7 @@ export class VocalChannel{
    // Meter is pre gate/mute so a singer can set input level while inaudible.
    source.connect(this.input).connect(this.highpass).connect(this.low).connect(this.mid).connect(this.high);
    this.high.connect(this.analyser);this.high.connect(this.comp).connect(this.gateGain);
-   this.gateGain.connect(this.sum);this.gateGain.connect(this.reverbSend).connect(this.reverb).connect(this.sum);this.gateGain.connect(this.delaySend).connect(this.delay).connect(this.sum);this.delay.connect(this.feedback).connect(this.delay);
+   this.dryEffectGain=this.node('createGain');this.wetEffectGain=this.node('createGain');this.effectMix=this.node('createGain');this.dryEffectGain.gain.value=1;this.wetEffectGain.gain.value=0;this.gateGain.connect(this.dryEffectGain).connect(this.effectMix);this.wetEffectGain.connect(this.effectMix);this.effectMix.connect(this.sum);this.effectMix.connect(this.reverbSend).connect(this.reverb).connect(this.sum);this.effectMix.connect(this.delaySend).connect(this.delay).connect(this.sum);this.delay.connect(this.feedback).connect(this.delay);
    this.sum.connect(this.muteGain).connect(this.limit);this.limit.connect(this.monitorGain);this.limit.connect(this.recordGain);
    if(this.monitorTarget)this.monitorGain.connect(this.monitorTarget);
    if(this.recordTarget)this.recordGain.connect(this.recordTarget);
@@ -55,11 +62,29 @@ export class VocalChannel{
  }
  param(p,value,immediate=false){const t=this.ctx.currentTime;if(immediate){p.cancelScheduledValues?.(t);p.setValueAtTime(value,t)}else p.setTargetAtTime(value,t,.025)}
  setPrefs(raw,immediate=false){
-  this.prefs=normalizeVocalPrefs(raw);if(!this.stream||!this.input)return;
+  const priorMode=this.prefs.fxMode;this.prefs=normalizeVocalPrefs(raw);if(!this.stream||!this.input)return;if(priorMode!==this.prefs.fxMode&&this.effectStatus==='unavailable')this.effectStatus='dry';
   const p=this.prefs;this.param(this.input.gain,p.gain,immediate);this.param(this.highpass.frequency,p.highpass,immediate);this.param(this.low.gain,p.low,immediate);this.param(this.mid.gain,p.mid,immediate);this.param(this.high.gain,p.high,immediate);
   this.param(this.comp.threshold,p.compressor?p.threshold:0,immediate);this.param(this.comp.ratio,p.compressor?p.ratio:1,immediate);this.param(this.reverbSend.gain,p.reverbSend*.5,immediate);this.param(this.delaySend.gain,p.delaySend*.45,immediate);this.param(this.muteGain.gain,p.mute?0:.65,immediate||p.mute);
   if(!p.gate){this.gateOpen=true;this.param(this.gateGain.gain,1,immediate)}else if(immediate){this.gateOpen=false;this.param(this.gateGain.gain,0,true)}
-  this.routes();
+  this.syncEffect(immediate);this.routes();
+ }
+ setEffectStatus(status){if(this.effectStatus!==status){this.effectStatus=status;this.onEffectStatus(status)}}
+ effectGains(wet,immediate=false){if(!this.dryEffectGain)return;this.param(this.dryEffectGain.gain,1-wet,immediate);this.param(this.wetEffectGain.gain,wet,immediate)}
+ disposeEffect(){this.effectGeneration++;const n=this.effectNode;this.effectNode=null;this.effectSignature='';if(n){try{this.gateGain.disconnect(n)}catch{}try{let timeout;const close=()=>{clearTimeout(timeout);try{n.port.close()}catch{}};n.port.onmessage=e=>{if(e.data?.type==='disposed')close()};timeout=setTimeout(close,200);n.port.postMessage({type:'dispose'})}catch{}try{n.disconnect()}catch{}n.onprocessorerror=null}}
+ syncEffect(immediate=false){
+  if(!this.stream||!this.dryEffectGain)return;
+  const p=this.prefs;
+  if(p.fxMode==='dry'){if(this.effectNode||this.effectStatus!=='dry')this.disposeEffect();this.effectGains(0,immediate);this.setEffectStatus('dry');return}
+  if(this.effectNode){const fx=normalizeVocalFX(p),signature=JSON.stringify(fx);if(signature!==this.effectSignature){this.effectSignature=signature;try{this.effectNode.port.postMessage({type:'prefs',prefs:fx})}catch{this.disposeEffect();this.effectGains(0,true);this.setEffectStatus('unavailable');return}}this.effectGains(p.fxMix,immediate);this.setEffectStatus('active');return}
+  this.effectGains(0,immediate);
+  if(this.effectStatus==='loading'||this.effectStatus==='unavailable')return;
+  const token=++this.effectGeneration,stream=this.stream;this.setEffectStatus('loading');
+  void loadVocalWorklet(this.ctx).then(()=>{
+   if(this.effectGeneration!==token||this.stream!==stream||this.prefs.fxMode==='dry')return;
+   const n=new AudioWorkletNode(this.ctx,'gozie-vocal-fx',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:'explicit'});
+   this.effectNode=n;n.onprocessorerror=()=>{if(this.effectNode===n){this.disposeEffect();this.effectGains(0,true);this.setEffectStatus('unavailable')}};
+   this.gateGain.connect(n).connect(this.wetEffectGain);this.syncEffect()
+  }).catch(()=>{if(this.effectGeneration===token&&this.stream===stream){this.disposeEffect();this.effectGains(0,true);this.setEffectStatus('unavailable')}})
  }
  routes(){
   if(!this.stream||!this.monitorGain)return;
@@ -78,7 +103,7 @@ export class VocalChannel{
   this.onLevel(this.level,this.gateOpen);
  }
  stop(){
-  const stream=this.stream;this.setMonitoring(false);this.setRecordArmed(false);this.recording=false;this.stream=null;
+  const stream=this.stream;this.setMonitoring(false);this.setRecordArmed(false);this.recording=false;this.stream=null;this.disposeEffect();this.setEffectStatus('dry');
   if(this.timer!==null){this.clearTimer(this.timer);this.timer=null}
   for(const [track,cb] of this.endedHandlers)track.removeEventListener?.('ended',cb);this.endedHandlers=[];
   for(const n of this.nodes)try{n.disconnect()}catch{}this.nodes=[];stopStream(stream);this.level=-100;this.onLevel(-100,false);
