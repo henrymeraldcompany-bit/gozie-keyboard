@@ -1,4 +1,4 @@
-import {makeChord,CHORD_TYPES} from './music.js?v=51';
+import {makeChord,CHORD_TYPES} from './music.js?v=52';
 export const MAX_LOOP_CHORDS=32, MAX_CHORD_STEPS=64;
 export const stepOptions=[[0,'1 bar (style)'],[1,'¼ beat'],[2,'½ beat'],[4,'1 beat'],[8,'2 beats'],[12,'3 beats'],[16,'4 beats'],[24,'6 beats'],[32,'8 beats'],[48,'12 beats'],[64,'16 beats']];
 export function normalizeLoopChord(c){
