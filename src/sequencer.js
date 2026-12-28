@@ -1,8 +1,8 @@
-import {normalizeSampleMapping} from './sample-instruments.js?v=32';
-import {resolveCompressor} from './dynamics-insert.js?v=32';
-import {VOICES} from './music.js?v=32';
-import {clamp,vlq} from './music.js?v=32';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=32';
+import {normalizeSampleMapping} from './sample-instruments.js?v=33';
+import {resolveCompressor} from './dynamics-insert.js?v=33';
+import {VOICES} from './music.js?v=33';
+import {clamp,vlq} from './music.js?v=33';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=33';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
@@ -32,20 +32,20 @@ export function sanitizeSong(input){
  s.events=input.events.map((e,i)=>{if(!e||!isInt(e.tick,0,MAX_TICK)||!isInt(e.length,1,MAX_TICK)||e.tick+e.length>MAX_TICK||!isInt(e.note,0,127)||!isInt(e.velocity,1,127)||!isInt(e.channel,0,15))throw Error('Invalid note');return {id:i+1,tick:e.tick,length:e.length,note:e.note,velocity:e.velocity,channel:e.channel,program:isInt(e.program,0,127)?e.program:s.tracks[e.channel].program}});
  return s;
 }
-export function parseMIDI(bytes,name='Imported MIDI'){
+export function parseMIDI(bytes,name='Imported MIDI',{phrase=false}={}){
  const a=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);if(a.length>3e6||a.length<14)throw Error('MIDI file is too large or incomplete');
  const dv=new DataView(a.buffer,a.byteOffset,a.byteLength),is=(p,chars)=>chars.split('').every((c,i)=>a[p+i]===c.charCodeAt(0));
  if(!is(0,'MThd'))throw Error('Not a standard MIDI file');
  const header=dv.getUint32(4),format=dv.getUint16(8),count=dv.getUint16(10),division=dv.getUint16(12);
  if(header<6||header+8>a.length||format>1||!count||count>256||(format===0&&count!==1)||!division||(division&32768))throw Error('Only PPQ MIDI formats 0 and 1 are supported');
- let pos=8+header,total=0;const raw=[],tempoRaw=[],meterRaw=[],cueRaw=[],programChanges=[],trackNames=new Map(),trackChannels=new Map(),scale=t=>Math.round(t*PPQ/division);
+ let pos=8+header,total=0,orphanOff=0;const raw=[],tempoRaw=[],meterRaw=[],cueRaw=[],programChanges=[],trackNames=new Map(),trackChannels=new Map(),scale=t=>Math.round(t*PPQ/division);
  for(let track=0;track<count;track++){
   if(pos+8>a.length||!is(pos,'MTrk'))throw Error('Missing MIDI track');
   const end=pos+8+dv.getUint32(pos+4);pos+=8;if(end>a.length)throw Error('Truncated MIDI track');
   let tick=0,run=0,nameOfTrack='',active=new Map(),channelPrefix=null;const channels=new Set();const programs=new Uint8Array(16);
   const byte=()=>{if(pos>=end)throw Error('Truncated MIDI event');return a[pos++]};
   const variable=()=>{let v=0;for(let i=0;i<4;i++){const b=byte();v=(v<<7)|(b&127);if(!(b&128))return v}throw Error('Invalid MIDI variable length')};
-  const close=(ch,n,endTick)=>{const key=ch*128+n,queue=active.get(key);if(!queue?.length)return;const note=queue.shift();if(!queue.length)active.delete(key);const t=scale(note.tick),e=Math.max(t+1,scale(endTick));if(raw.length>=MAX_NOTES||e>MAX_TICK)throw Error('MIDI exceeds note or duration limit');raw.push({tick:t,length:e-t,note:n,velocity:note.velocity,channel:ch,program:note.program,sourceTrack:track})};
+  const close=(ch,n,endTick)=>{const key=ch*128+n,queue=active.get(key);if(!queue?.length){if(phrase)orphanOff++;return}const note=queue.shift();if(!queue.length)active.delete(key);const t=scale(note.tick),e=Math.max(t+1,scale(endTick));if(raw.length>=MAX_NOTES||e>MAX_TICK)throw Error('MIDI exceeds note or duration limit');raw.push({tick:t,length:e-t,note:n,velocity:note.velocity,channel:ch,program:note.program,sourceTrack:track,...(phrase?{sourceTick:note.tick,sourceLength:endTick-note.tick}:{})})};
   while(pos<end){
    if(++total>200000)throw Error('MIDI event limit exceeded');tick+=variable();if(scale(tick)>MAX_TICK)throw Error('MIDI duration limit exceeded');
    let status=byte(),first=null;
@@ -62,7 +62,7 @@ export function parseMIDI(bytes,name='Imported MIDI'){
    else if(kind===144&&d2>0){const key=ch*128+d1,q=active.get(key)||[];q.push({tick,velocity:d2,program:programs[ch]});active.set(key,q)}
    else if(kind===128||kind===144&&d2===0)close(ch,d1,tick);
   }
-  for(const [key,queue] of [...active])while(queue.length)close(key>>7,key&127,tick+division/4);
+  if(phrase&&active.size)throw Error('MIDI has unclosed notes; phrase import will not infer missing note-offs');for(const [key,queue] of [...active])while(queue.length)close(key>>7,key&127,tick+division/4);
   trackNames.set(track,nameOfTrack);trackChannels.set(track,channels);pos=end;
  }
  const song=newSong(name.replace(/\.(mid|midi)$/i,''));
@@ -70,8 +70,8 @@ export function parseMIDI(bytes,name='Imported MIDI'){
  // for each channel, then merge note programs and time stamps.
  programChanges.sort((a,b)=>a.tick-b.tick||a.track-b.track);
  for(let ch=0;ch<16;ch++){const p=programChanges.find(x=>x.ch===ch),n=raw.find(e=>e.channel===ch);song.tracks[ch]=makeTrack(ch,p?.program??n?.program??0);const label=n&&trackNames.get(n.sourceTrack);if(label&&ch!==9)song.tracks[ch].name=label}
- song.tempos=normalizedTempos(tempoRaw);song.meters=normalizeMeters(meterRaw);song.cues=normalizeCues(cueRaw.map(({sourceTrack,...cue})=>({...cue,channel:cue.channel??(trackChannels.get(sourceTrack)?.size===1?[...trackChannels.get(sourceTrack)][0]:null)})));song.events=raw.sort((x,y)=>x.tick-y.tick||x.channel-y.channel||x.note-y.note).map((e,i)=>{const {sourceTrack,...rest}=e;return {...rest,id:i+1}});
- song.scoreChannel=song.events[0]?.channel??song.cues.find(c=>c.channel!==null)?.channel??0;return song;
+ song.tempos=normalizedTempos(tempoRaw);song.meters=normalizeMeters(meterRaw);song.cues=normalizeCues(cueRaw.map(({sourceTrack,...cue})=>({...cue,channel:cue.channel??(trackChannels.get(sourceTrack)?.size===1?[...trackChannels.get(sourceTrack)][0]:null)})));song.events=raw.sort((x,y)=>x.tick-y.tick||x.channel-y.channel||x.note-y.note).map((e,i)=>{const {sourceTrack,...rest}=e;return {...rest,...(phrase?{sourceTrack}:{}),id:i+1}});
+ song.scoreChannel=song.events[0]?.channel??song.cues.find(c=>c.channel!==null)?.channel??0;if(phrase){song.sourcePPQ=division;song.sourceTracks=[...trackNames].map(([id,name])=>({id,name}));song.orphanOff=orphanOff}return song;
 }
 const u32=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];
 const chunk=data=>[77,84,114,107,...u32(data.length),...data];

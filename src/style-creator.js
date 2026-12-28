@@ -1,7 +1,7 @@
-import {dedicatedFill,fillDestination} from './arranger-transition.js?v=32';
+import {dedicatedFill,fillDestination} from './arranger-transition.js?v=33';
 // Original accompaniment editor. Legacy style-wide track overrides remain
 // the source of factory-derived variations until a particular section is edited.
-import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=32';
+import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=33';
 export const STYLE_TRACKS=['kick','snare','hat','crash','bass','chord','pad','phrase'];
 export const LEGACY_TRACKS=['kick','snare','hat','bass','chord'];
 export const STYLE_SECTIONS=[
@@ -142,6 +142,14 @@ export function setStyleNoteTrack(custom,style,key,track,notes){
  const old=materializeFill(style,key,entryOf(custom[style.id]));if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,old)||!NOTE_TRACKS.includes(track))throw Error('Invalid style note track');
  const all={...notesOf(old)},bar={...all[key]};if(notes===null)delete bar[track];else bar[track]=normalizeNoteTrack(notes,style.beats*4);
  if(Object.keys(bar).length)all[key]=bar;else delete all[key];return storeEntry(custom,style,old,all)
+}
+// Atomic multi-bar import: compute the final note budget once, leaving all
+// other tracks/trigger data intact even when replacing several dense bars.
+export function replaceStyleNoteBars(custom,style,keys,track,notesByBar){
+ if(!Array.isArray(keys)||keys.length<1||keys.length>MAX_STYLE_BARS||new Set(keys).size!==keys.length||!Array.isArray(notesByBar)||notesByBar.length!==keys.length||!NOTE_TRACKS.includes(track))throw Error('Invalid phrase import target');
+ let old=entryOf(custom[style.id]);for(const key of keys){if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,old))throw Error('Invalid target style bar');old=materializeFill(style,key,old)}
+ const all={...notesOf(old)};keys.forEach((key,i)=>{all[key]={...all[key],[track]:normalizeNoteTrack(notesByBar[i],style.beats*4)}});
+ return storeEntry(custom,style,old,all)
 }
 export function putStyleNote(custom,style,key,track,note,index=-1){const prior=styleNoteTrack(custom[style.id],key,track);if(prior===null)throw Error('Enable note editing for this track');const notes=[...prior];if(index===-1)notes.push(note);else if(Number.isInteger(index)&&index>=0&&index<notes.length)notes[index]=note;else throw Error('Invalid style note selection');return setStyleNoteTrack(custom,style,key,track,notes)}
 export function removeStyleNote(custom,style,key,track,index){const prior=styleNoteTrack(custom[style.id],key,track);if(!prior||!Number.isInteger(index)||index<0||index>=prior.length)throw Error('Invalid style note selection');return setStyleNoteTrack(custom,style,key,track,prior.filter((_,i)=>i!==index))}

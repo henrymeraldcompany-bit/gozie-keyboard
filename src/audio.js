@@ -1,11 +1,11 @@
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=32';
-import {VOICES,clamp} from './music.js?v=32';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=32';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=32';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=32';
-import {tunedFrequency} from './scale-tuning.js?v=32';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=32';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=32';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=33';
+import {VOICES,clamp} from './music.js?v=33';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=33';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=33';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=33';
+import {tunedFrequency} from './scale-tuning.js?v=33';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=33';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=33';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.modulation=0;this.localPressure=0}
  async init(state,offlineContext=null){
