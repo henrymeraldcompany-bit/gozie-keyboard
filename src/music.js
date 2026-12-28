@@ -1,10 +1,10 @@
-import {defaultKeyboardFX} from './keyboard-effects.js?v=44';
-import {defaultDrumSetup} from './drums.js?v=44';
-import {defaultMidiPrefs} from './midi-routing.js?v=44';
-import {defaultVocalPrefs} from './vocal.js?v=44';
-import {defaultScale} from './scale-tuning.js?v=44';
-import {defaultDeckPrefs} from './audio-decks.js?v=44';
-import {defaultMasterFX} from './dynamics-insert.js?v=44';
+import {defaultKeyboardFX} from './keyboard-effects.js?v=45';
+import {defaultDrumSetup} from './drums.js?v=45';
+import {defaultMidiPrefs} from './midi-routing.js?v=45';
+import {defaultVocalPrefs} from './vocal.js?v=45';
+import {defaultScale} from './scale-tuning.js?v=45';
+import {defaultDeckPrefs} from './audio-decks.js?v=45';
+import {defaultMasterFX} from './dynamics-insert.js?v=45';
 export const NOTE_NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 export const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -58,10 +58,10 @@ export function detectChord(notes,mode='fingered',previous=null){
 }
 export const VOICES=[
  ['Concert Piano','Keys','grand',.002,.34,.74,.16,0],['Warm Piano','Keys','piano',.01,.55,.28,.38,1],['Bright Piano','Keys','piano',.005,.22,.12,.18,2],
- ['Electric Piano','Keys','fm',.015,.65,.25,.3,1],['Bell EP','Keys','fm',.008,.45,.18,.5,3],['Clavinet','Keys','pluck',.003,.13,.05,.12,2],
+ ['Electric Piano','Keys','tine',.003,.4,.76,.17,1],['Bell EP','Keys','fm',.008,.45,.18,.5,3],['Clavinet','Keys','pluck',.003,.13,.05,.12,2],
  ['Jazz Organ','Organ','organ',.012,.1,.85,.1,1],['Full Organ','Organ','organ',.01,.12,.9,.12,3],['Pipe Organ','Organ','organ',.07,.25,.8,.8,2],
- ['Acoustic Guitar','Guitar','pluck',.005,.24,.14,.18,1],['Nylon Guitar','Guitar','pluck',.003,.18,.12,.2,0],['Electric Guitar','Guitar','pluck',.005,.4,.26,.25,3],
- ['Finger Bass','Bass','bass',.008,.25,.5,.12,1],['Synth Bass','Bass','bass',.005,.15,.6,.11,3],['Upright Bass','Bass','bass',.009,.2,.33,.18,0],
+ ['Acoustic Guitar','Guitar','steel',.002,.25,.72,.12,1],['Nylon Guitar','Guitar','pluck',.003,.18,.12,.2,0],['Electric Guitar','Guitar','pluck',.005,.4,.26,.25,3],
+ ['Finger Bass','Bass','fingerbass',.003,.24,.78,.10,1],['Synth Bass','Bass','bass',.005,.15,.6,.11,3],['Upright Bass','Bass','bass',.009,.2,.33,.18,0],
  ['String Ensemble','Strings','strings',.18,.4,.7,.7,1],['Solo Strings','Strings','strings',.08,.2,.72,.3,2],['Warm Choir','Vocal','choir',.22,.5,.7,.6,1],
  ['Brass Ensemble','Brass','brass',.06,.2,.6,.22,2],['Trumpet','Brass','brass',.018,.22,.65,.15,3],['Soft Flute','Wind','flute',.04,.13,.8,.16,0],
  ['Reed Lead','Wind','reed',.025,.2,.65,.18,2],['Sax Lead','Wind','reed',.04,.22,.65,.23,3],['Accordion','Wind','reed',.02,.18,.8,.15,1],
@@ -71,7 +71,7 @@ export const VOICES=[
  ['Hammer Dulcimer','Keys','modal',.003,.6,.12,.34,0],['Tuned Steel','Mallet','modal',.002,1.2,.15,.8,1],['Rosewood Bars','Mallet','modal',.002,.45,.04,.22,2],['Tibetan Bowl','Mallet','modal',.015,2,.35,1.4,3],
  ['Fingered Folk Strings','Guitar','string',.003,.45,.14,.24,0],['Picked Steel Strings','Guitar','string',.002,.6,.18,.34,1],['Muted Pick Bass','Bass','string',.002,.2,.07,.14,2],['Concert Harp','Strings','string',.004,1.2,.18,.65,3],
  ['Rotary Jazz Drawbars','Organ','rotary',.009,.12,.85,.15,0],['Rotary Gospel Drawbars','Organ','rotary',.009,.12,.88,.2,2],
- ['Breathy Concert Flute','Wind','air',.035,.2,.8,.18,0],['Chamber Clarinet','Wind','air',.022,.2,.75,.15,1],['Double Reed','Wind','air',.023,.2,.75,.16,2],['Mellow Flugel','Brass','air',.035,.2,.8,.22,3],['Classic Piano','Keys','piano',.008,.3,.18,.24,0]
+ ['Breathy Concert Flute','Wind','air',.035,.2,.8,.18,0],['Chamber Clarinet','Wind','air',.022,.2,.75,.15,1],['Double Reed','Wind','air',.023,.2,.75,.16,2],['Mellow Flugel','Brass','air',.035,.2,.8,.22,3],['Classic Piano','Keys','piano',.008,.3,.18,.24,0],['Classic Electric Piano','Keys','fm',.015,.65,.25,.3,1],['Classic Acoustic Guitar','Guitar','pluck',.005,.24,.14,.18,1],['Classic Finger Bass','Bass','bass',.008,.25,.5,.12,1]
 ].map(([name,category,model,attack,decay,sustain,release,color],id)=>({id,name,category,model,attack,decay,sustain,release,color}));
 export const STYLES=[
  {name:'Afro Groove',genre:'African',tempo:108,beats:4,kick:[0,3,6,10,12],snare:[4,9,12],hat:[0,2,3,6,8,10,11,14],bass:[0,3,6,10,12],chord:[2,6,10,14]},
@@ -102,7 +102,7 @@ export const STYLES=[
 export const PARTS=['Right 1','Right 2','Right 3','Left','Drums','Bass','Chords','Pad','Phrase','Metronome'];
 export const defaultParts=()=>PARTS.map((name,i)=>({name,voice:[0,15,6,9,0,12,9,24,20,0][i],enabled:[true,false,false,true,true,true,true,true,true,true][i],volume:[.8,.53,.52,.65,.8,.65,.53,.36,.35,.45][i],pan:0,octave:0,muted:false,solo:false}));
 export const defaultState=()=>({parts:defaultParts(),sampleBank:[],multisampleBank:[],drumKit:defaultDrumSetup(),midiPrefs:defaultMidiPrefs(),vocalPrefs:defaultVocalPrefs(),style:0,userStyle:null,tempo:108,variation:0,master:.68,masterFX:defaultMasterFX(),reverb:.23,delay:.07,transpose:0,octave:0,tune:440,scale:defaultScale(),scaleBank:[],otsOverrides:{},otsSnapshot:null,otsLink:false,autoFill:false,deckPrefs:defaultDeckPrefs(),split:60,splitEnabled:true,keyTouchMode:'position',acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,keyboardFX:defaultKeyboardFX(),mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
-export {patternEvents} from './style-creator.js?v=44';
+export {patternEvents} from './style-creator.js?v=45';
 export const vlq=n=>{let out=[n&127];while((n>>>=7))out.unshift((n&127)|128);return out};
 export function exportMIDI(events,tempo=120){
  const e=[];for(const n of events){const tick=Math.max(0,Math.round(n.start*tempo/60*480)),end=Math.max(tick+1,Math.round((n.start+n.duration)*tempo/60*480)),ch=clamp(n.channel??0,0,15);e.push({t:tick,b:[0x90+ch,clamp(n.note,0,127),clamp(Math.round(n.velocity*127),1,127)]},{t:end,b:[0x80+ch,clamp(n.note,0,127),0]})}
