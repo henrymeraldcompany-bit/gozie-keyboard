@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {keyDepth,pointerVelocity,normalizeKeyTouchMode,eligibleColdStrike,coldStrikeDuration,COLD_STRIKE_LIMIT_MS} from '../src/keybed-input.js';
+import {keyDepth,pointerVelocity,normalizeKeyTouchMode,normalizeKeyTouchCurve,normalizeKeyFixedVelocity,eligibleColdStrike,coldStrikeDuration,COLD_STRIKE_LIMIT_MS} from '../src/keybed-input.js';
 import {defaultState} from '../src/music.js';
 import {emptyProject,validateProject} from '../src/project.js';
 import {registrationRecall} from '../src/registration-memory.js';
@@ -15,4 +15,15 @@ test('only latest prompt cold first tap may sound; cancellation, old context, ol
 test('touch preference migrates and persists without changing existing split/voices; keyboard Freeze preserves current value',()=>{
  const p=emptyProject();p.settings.keyTouchMode='fixed';p.settings.splitEnabled=true;p.settings.parts[3].voice=9;const out=validateProject(p);assert.equal(out.settings.keyTouchMode,'fixed');assert.equal(out.settings.parts[3].voice,9);assert(out.settings.splitEnabled);delete p.settings.keyTouchMode;assert.equal(validateProject(p).settings.keyTouchMode,'position');assert.equal(normalizeKeyTouchMode('unknown'),'position');
  const current={...defaultState(),keyTouchMode:'pressure'},saved={...defaultState(),keyTouchMode:'fixed'};assert.equal(registrationRecall(current,saved,{enabled:true,categories:['keyboard']}).keyTouchMode,'pressure');assert.equal(registrationRecall(current,saved,{enabled:false,categories:[]}).keyTouchMode,'fixed');
+});
+
+test('touch calibration preserves exact balanced mapping, supports quiet range and bounded fixed level',()=>{
+ for(let i=0;i<=100;i++){const d=i/100;assert.equal(pointerVelocity({depth:d,curve:'balanced'}),.30+.68*d**.82);for(const curve of ['balanced','light','firm','wide']){const v=pointerVelocity({depth:d,curve});assert(v>=.06&&v<=.98+1e-8);if(i>0)assert(v>pointerVelocity({depth:(i-1)/100,curve}))}}
+ const at=curve=>pointerVelocity({depth:.45,curve});assert(at('light')>at('balanced')&&at('balanced')>at('firm'));assert(pointerVelocity({depth:.1,curve:'wide'})<.2);assert.equal(pointerVelocity({mode:'fixed',curve:'light',fixedVelocity:60,depth:.1}),.6);assert.equal(pointerVelocity({mode:'fixed',curve:'firm',fixedVelocity:60,depth:.95}),.6);
+ assert.equal(pointerVelocity({mode:'pressure',curve:'light',depth:.1,pointerType:'touch',pressure:.8}),pointerVelocity({curve:'light',depth:.8}));assert.equal(pointerVelocity({mode:'pressure',curve:'firm',depth:.2,pointerType:'touch',pressure:.5}),pointerVelocity({curve:'firm',depth:.2}));assert.equal(pointerVelocity({mode:'pressure',curve:'wide',depth:.2,pointerType:'mouse',pressure:.8}),pointerVelocity({curve:'wide',depth:.2}));
+ for(const v of [undefined,0,101,1.5,'60',NaN,Infinity])assert.equal(normalizeKeyFixedVelocity(v),84);assert.equal(normalizeKeyFixedVelocity(1),1);assert.equal(normalizeKeyFixedVelocity(100),100);assert.equal(normalizeKeyTouchCurve('not a curve'),'balanced');
+});
+test('calibration is durable, registration-scoped and safely migrated without changing legacy touch sound',()=>{
+ const p=emptyProject();assert.equal(p.settings.keyTouchCurve,'balanced');assert.equal(p.settings.keyFixedVelocity,84);p.settings.keyTouchCurve='wide';p.settings.keyFixedVelocity=57;assert.equal(validateProject(p).settings.keyTouchCurve,'wide');assert.equal(validateProject(p).settings.keyFixedVelocity,57);delete p.settings.keyTouchCurve;delete p.settings.keyFixedVelocity;assert.equal(validateProject(p).settings.keyTouchCurve,'balanced');assert.equal(validateProject(p).settings.keyFixedVelocity,84);
+ const cur={...defaultState(),keyTouchCurve:'firm',keyFixedVelocity:61},saved={...defaultState(),keyTouchCurve:'light',keyFixedVelocity:75};let result=registrationRecall(cur,saved,{enabled:true,categories:['keyboard']});assert.equal(result.keyTouchCurve,'firm');assert.equal(result.keyFixedVelocity,61);result=registrationRecall(cur,saved,{enabled:true,categories:['voices']});assert.equal(result.keyTouchCurve,'light');assert.equal(result.keyFixedVelocity,75);result=registrationRecall(cur,saved,{enabled:false,categories:[]});assert.equal(result.keyTouchCurve,'light');assert.equal(result.keyFixedVelocity,75);
 });

@@ -179,3 +179,5 @@ body.stage-mode #stage{background:#17483f;color:#a2fff0}
 .style-sample-deps summary{cursor:pointer;color:inherit;line-height:1.35;white-space:normal}
 .style-sample-deps[data-unavailable="true"] summary{color:#ffd99a}
 .style-sample-deps ul{padding-left:20px;margin:5px 0}.style-sample-deps li{margin:4px 0;line-height:1.35;overflow-wrap:anywhere}.style-sample-deps p{margin:5px 0}
+
+.touch-feedback{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font-size:11px}.touch-feedback output{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}
