@@ -1,5 +1,5 @@
-import {VOICES} from './music.js?v=43';
-export const MODELS=['piano','fm','organ','pluck','bass','strings','pad','choir','flute','brass','reed','lead','custom','modal','string','rotary','air'];
+import {VOICES} from './music.js?v=44';
+export const MODELS=['piano','fm','organ','pluck','bass','strings','pad','choir','flute','brass','reed','lead','custom','modal','string','rotary','air','grand'];
 export const WAVES=['sine','triangle','square','sawtooth'];
 export const PATCH_PARAMS={
  attack:[.002,2,.002,'Attack (s)'],decay:[.005,3,.005,'Decay (s)'],sustain:[0,1,.01,'Sustain'],release:[.02,4,.02,'Release (s)'],

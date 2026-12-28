@@ -1,24 +1,25 @@
-import {sampleFingerprint} from './sample-fingerprint.js?v=43';
-import {normalizeMultisample,normalizeMultisampleBank} from './multisample.js?v=43';
-import {normalizeKeyboardFX} from './keyboard-effects.js?v=43';
-import {defaultSetlists,normalizeSetlists} from './setlists.js?v=43';
-import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=43';
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=43';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=43';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=43';
-import {normalizeLoopChord} from './chord-loop.js?v=43';
-import {normalizePads} from './pads.js?v=43';
-import {normalizeDrumSetup} from './drums.js?v=43';
-import {normalizeCustomStyles} from './style-creator.js?v=43';
-import {normalizeMidiPrefs} from './midi-routing.js?v=43';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=43';
-import {normalizeVocalPrefs} from './vocal.js?v=43';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=43';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=43';
-import {normalizeDeckPrefs} from './audio-decks.js?v=43';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=43';
-import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=43';
-import {resolveExpression} from './performance-expression.js?v=43';
+import {normalizeKeyTouchMode} from './keybed-input.js?v=44';
+import {sampleFingerprint} from './sample-fingerprint.js?v=44';
+import {normalizeMultisample,normalizeMultisampleBank} from './multisample.js?v=44';
+import {normalizeKeyboardFX} from './keyboard-effects.js?v=44';
+import {defaultSetlists,normalizeSetlists} from './setlists.js?v=44';
+import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=44';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=44';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=44';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=44';
+import {normalizeLoopChord} from './chord-loop.js?v=44';
+import {normalizePads} from './pads.js?v=44';
+import {normalizeDrumSetup} from './drums.js?v=44';
+import {normalizeCustomStyles} from './style-creator.js?v=44';
+import {normalizeMidiPrefs} from './midi-routing.js?v=44';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=44';
+import {normalizeVocalPrefs} from './vocal.js?v=44';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=44';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=44';
+import {normalizeDeckPrefs} from './audio-decks.js?v=44';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=44';
+import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=44';
+import {resolveExpression} from './performance-expression.js?v=44';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -32,6 +33,7 @@ function setup(x,priorBank=[],priorPads,priorDrums,priorCustom={},priorMidi,prio
  const bounds={style:[0,STYLES.length-1],tempo:[20,300],variation:[0,3],master:[0,1],reverb:[0,1],delay:[0,1],transpose:[-12,12],octave:[-3,3],tune:[415,467],split:[0,127],dynamics:[0,1]};
  for(const [k,[lo,hi]] of Object.entries(bounds))if(own(x,k)){require(num(x[k],lo,hi)&&(!['style','variation','transpose','octave','split'].includes(k)||Number.isInteger(x[k])),k);d[k]=x[k]}
  for(const k of ['splitEnabled','acmp','sustain','harmony','arpeggio','mono','metro','autoFill'])if(own(x,k)){require(typeof x[k]==='boolean',k);d[k]=x[k]}
+ d.keyTouchMode=normalizeKeyTouchMode(x.keyTouchMode);
  if(own(x,'fingering')){require(['fingered','strict','single','onbass','full'].includes(x.fingering),'fingering');d.fingering=x.fingering}
  if(own(x,'loop'))d.loop=chords(x.loop);
  if(own(x,'userStyle')&&x.userStyle!==null){d.userStyle=validateUserStyle(x.userStyle,STYLES);d.style=d.userStyle.sourceFactory}

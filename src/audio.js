@@ -1,15 +1,16 @@
-import {resolveMultisample} from './multisample.js?v=43';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=43';
-import {VOICES,clamp} from './music.js?v=43';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=43';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=43';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=43';
-import {tunedFrequency} from './scale-tuning.js?v=43';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=43';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=43';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=44';
+import {resolveMultisample} from './multisample.js?v=44';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=44';
+import {VOICES,clamp} from './music.js?v=44';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=44';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=44';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=44';
+import {tunedFrequency} from './scale-tuning.js?v=44';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=44';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=44';
 export class Synth{
- constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.modulation=0;this.localPressure=0}
- async init(state,offlineContext=null){
+ constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.modulation=0;this.localPressure=0}
+ prepare(state,offlineContext=null){
   if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();
    // Independent final mix routes let a mic enter the recorder without being
    // heard, and let headphone monitoring stay out of a recording.
@@ -21,7 +22,10 @@ export class Synth{
    this.delay=c.createDelay(1);this.delay.delayTime.value=.27;this.feedback=c.createGain();this.feedback.gain.value=.25;this.delay.connect(this.feedback).connect(this.delay);this.delayWet=c.createGain();this.delay.connect(this.delayWet).connect(this.master);
    for(let i=0;i<26;i++){const gain=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();const {low,mid,high}=createThreeBandEQ(c,gain),rev=c.createGain(),del=c.createGain(),insert=new DynamicsInsert(c,high,pan,{mono:true});pan.connect(this.master);pan.connect(rev).connect(this.reverb);pan.connect(del).connect(this.delay);this.parts.push({gain,pan,low,mid,high,rev,del,insert});}
    for(let i=10;i<26;i++)this.parts[i].gain.gain.value=0}
-  if(!this.offline&&this.ctx.state!=='running')await this.ctx.resume();this.update(state);return this.ctx
+  return this.ctx
+ }
+ discardUnstartedContext(){const c=this.ctx;if(!c)return false;try{void c.close().catch(()=>{})}catch{}Object.assign(this,new Synth());return true}
+ async init(state,offlineContext=null){this.prepare(state,offlineContext);if(!this.offline&&this.ctx.state!=='running')await this.ctx.resume();this.update(state);return this.ctx
  }
  update(s){this.drumSetup=normalizeDrumSetup(s.drumKit);for(const [id,cached] of this.sampleBuffers)if(!s.sampleBank?.some(x=>x.id===id&&x.pcm===cached.pcm))this.sampleBuffers.delete(id);if(!this.ctx)return;for(const asset of s.sampleBank||[])this.sampleBuffer(asset);const t=this.ctx.currentTime;for(const bus of this.masterBuses)updateMasterBus(bus,s.masterFX,t,this.offline);this.master.gain.setTargetAtTime(s.master*.8,t,.015);this.wet.gain.setTargetAtTime(s.reverb*.55,t,.025);this.delayWet.gain.setTargetAtTime(s.delay*.45,t,.025);const solo=s.parts.some(p=>p.solo);s.parts.forEach((p,i)=>{const a=this.parts[i];a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)});for(const o of this.all)if(o.expressive&&!o.releasing)this.applyExpression(o,s.parts[o.part]?.expression,t)}
  mix(a,p,t){const m=resolveMix(p.mix);for(const k of ['low','mid','high'])a[k].gain.setTargetAtTime(m[k],t,.025);a.rev.gain.setTargetAtTime(m.reverbSend,t,.025);a.del.gain.setTargetAtTime(m.delaySend,t,.025);a.insert.update(p.compressor,this.offline)}
@@ -42,17 +46,24 @@ export class Synth{
  resetMultisampleRoundRobin(from=0,to=26){for(const key of this.multiRoundRobin.keys())if(typeof key==='number'&&key>=from&&key<to||typeof key==='string'&&from===0&&to===26)this.multiRoundRobin.delete(key)}
  sampleBuffer(asset){const cached=this.sampleBuffers.get(asset.id);if(cached&&cached.pcm===asset.pcm&&cached.rate===asset.rate)return cached.buffer;const buffer=sampleAudioBuffer(this.ctx,asset);this.sampleBuffers.set(asset.id,{pcm:asset.pcm,rate:asset.rate,buffer});return buffer}
  note(part,n,velocity,s,{when,duration,id,voice,group='live',expressive=false,pressure,legatoFrom}={}){
-  if(!this.ctx||this.ctx.state==='closed')return;const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),p=s.parts[part];if(!p?.enabled||p.muted||((part<10?s.parts.slice(0,10):s.parts.slice(10)).some(x=>x.solo)&&!p.solo))return;let asset=null,mapping=null,multiZoneId=null;if(voice==null&&p.multisample){const key=group==='multi-preview'?'preview:'+part:part,signature=JSON.stringify(p.multisample),prior=this.multiRoundRobin.get(key),resolved=resolveMultisample(p.multisample,s.sampleBank,n,velocity,prior?.signature===signature?prior.cursor:0);this.multiRoundRobin.set(key,{signature,cursor:resolved.nextCursor});if(resolved.status!=='ready')return;asset=resolved.asset;mapping=resolved.zone.sample;multiZoneId=resolved.zone.id}else if(voice==null){asset=sampleFor(p.sample,s.sampleBank);mapping=asset?p.sample:null;if(mapping&&(n<mapping.low||n>mapping.high))return}const v=mapping?{...resolvePatch(p.voice),...mapping,model:'sample'}:resolvePatch(voice??p.voice,voice==null?p.patch:undefined),gain=c.createGain(),filter=c.createBiquadFilter();if(!this.offline&&this.all.size>96){const oldest=this.all.values().next().value;this.release(oldest,.04)}
+  if(!this.ctx||this.ctx.state==='closed')return;const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),p=s.parts[part];if(!p?.enabled||p.muted||((part<10?s.parts.slice(0,10):s.parts.slice(10)).some(x=>x.solo)&&!p.solo))return;let asset=null,mapping=null,multiZoneId=null;if(voice==null&&p.multisample){const key=group==='multi-preview'?'preview:'+part:part,signature=JSON.stringify(p.multisample),prior=this.multiRoundRobin.get(key),resolved=resolveMultisample(p.multisample,s.sampleBank,n,velocity,prior?.signature===signature?prior.cursor:0);this.multiRoundRobin.set(key,{signature,cursor:resolved.nextCursor});if(resolved.status!=='ready')return;asset=resolved.asset;mapping=resolved.zone.sample;multiZoneId=resolved.zone.id}else if(voice==null){asset=sampleFor(p.sample,s.sampleBank);mapping=asset?p.sample:null;if(mapping&&(n<mapping.low||n>mapping.high))return}const v=mapping?{...resolvePatch(p.voice),...mapping,model:'sample'}:resolvePatch(voice??p.voice,voice==null?p.patch:undefined),gain=c.createGain(),filter=c.createBiquadFilter();if(!this.offline&&this.all.size>=96){const oldest=[...this.all].find(o=>o.releasing)||this.all.values().next().value;this.stealVoice(oldest)}
   const expr=expressive&&part<4?resolveExpression(p.expression):null;if(expr)velocity=expressiveVelocity(velocity,expr);const key=id??Symbol();if(this.notes.has(key))this.release(this.notes.get(key),.025);const obj={key,gain,nodes:[],multiZoneId,release:v.release,when:t,group,pitches:[],part,note:n,expressive:!!expr,exprPrefs:expr,pressure:pressure??this.localPressure,externalPressure:pressure!==undefined};if(!this.offline){this.notes.set(key,obj);this.all.add(obj);}filter.type='lowpass';filter.frequency.value=v.cutoff;filter.Q.value=v.resonance;if(expr){obj.exprGain=c.createGain();gain.connect(obj.exprGain).connect(filter)}else gain.connect(filter);filter.connect(this.parts[part].gain);obj.filter=filter;
   const f=tunedFrequency(clamp(n+(p.octave||0)*12,0,127),s.tune,s.scale),legato=expr?.legato&&Number.isFinite(legatoFrom),f0=legato?tunedFrequency(clamp(legatoFrom+(p.octave||0)*12,0,127),s.tune,s.scale):f,attack=legato?Math.min(v.attack,.008):v.attack;
   const setFrequency=(o,ratio)=>{o.frequency.value=f*ratio;if(legato&&expr.glide>0){o.frequency.setValueAtTime(f0*ratio,t);o.frequency.exponentialRampToValueAtTime(f*ratio,t+expr.glide)}};
-  const amp=.16*clamp(1-v.velocity+v.velocity*velocity,.02,1);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+attack);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*v.sustain),t+attack+v.decay);
+  const loud=clamp(1-v.velocity+v.velocity*velocity,.02,1),amp=v.model==='grand'?.20*loud**1.35:.16*loud;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+attack);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,amp*v.sustain),t+attack+v.decay);
   const osc=(type,ratio=1,vol=1,detune=0)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;setFrequency(o,ratio);const cents=detune+(ratio===1?0:v.detune);o.detune.value=cents+this.bend;obj.pitches.push({node:o,cents});g.gain.value=vol;o.connect(g).connect(gain);o.start(t);obj.nodes.push(o);if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}return o};
   const profile=physicalProfile(v.model,v.color,velocity,v.articulation);
   if(asset){
    const src=c.createBufferSource(),sampleGain=c.createGain();src.buffer=this.sampleBuffer(asset);src.loop=mapping.loop;const rate=samplePitchRate(f,mapping.root);src.playbackRate.value=rate;if(legato&&expr.glide>0){src.playbackRate.setValueAtTime(samplePitchRate(f0,mapping.root),t);src.playbackRate.exponentialRampToValueAtTime(rate,t+expr.glide)}src.detune.value=this.bend;obj.pitches.push({node:src,cents:0});sampleGain.gain.value=mapping.level;src.connect(sampleGain).connect(gain);obj.nodes.push(src);obj.sampleGain=sampleGain;
    if(!this.offline)src.onended=()=>{src.onended=null;try{src.disconnect()}catch{}if(this.notes.get(key)===obj)this.notes.delete(key);this.all.delete(obj);for(const node of obj.nodes)if(node!==src)try{node.stop()}catch{}try{this.cleanupNote(obj)}catch{}};
    src.start(t);
+  }else if(v.model==='grand'){
+   const grand=grandPianoProfile(n+(p.octave||0)*12,velocity,v.articulation,v.color,c.sampleRate,f),sum=c.createGain();sum.connect(gain);
+   for(const h of grand.partials){const o=c.createOscillator(),g=c.createGain();o.type='sine';setFrequency(o,h.ratio);const cents=h.cents+(h.ratio===1?0:v.detune);o.detune.value=this.bend+cents;obj.pitches.push({node:o,cents});g.gain.setValueAtTime(h.level,t);g.gain.exponentialRampToValueAtTime(Math.max(.00002,h.level*h.body),t+h.strikeFall);g.gain.setTargetAtTime(.00001,t+h.strikeFall,h.decay);o.connect(g).connect(sum);o.start(t);obj.nodes.push(o);
+    if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}
+   }
+   if(!this.hammerBuffer){const data=hammerNoise(c.sampleRate);this.hammerBuffer=c.createBuffer(1,data.length,c.sampleRate);this.hammerBuffer.copyToChannel(data,0)}
+   const src=c.createBufferSource(),felt=c.createBiquadFilter(),strike=c.createGain();src.buffer=this.hammerBuffer;felt.type='bandpass';felt.frequency.value=Math.min(c.sampleRate*.4,grand.hammerHz);felt.Q.value=.9;strike.gain.setValueAtTime(grand.hammer,t);strike.gain.setTargetAtTime(.00001,t,grand.hammerDecay);src.connect(felt).connect(strike).connect(sum);src.start(t);src.stop(t+grand.hammerSeconds);obj.nodes.push(src);
   }else if(profile){
    const sum=c.createGain();sum.connect(gain);
    if(profile.rotary){
@@ -93,6 +104,10 @@ export class Synth{
  setLocalPressure(value){this.localPressure=clamp(Number.isFinite(value)?value:0,0,1);if(this.ctx)for(const o of this.all)if(o.expressive&&!o.externalPressure){o.pressure=this.localPressure;this.applyExpression(o,o.exprPrefs)}}
  setPressure(key,value){const o=this.notes.get(key);if(!o?.expressive)return;o.pressure=clamp(Number.isFinite(value)?value:0,0,1);this.applyExpression(o,o.exprPrefs)}
  cleanupNote(o){o.sampleGain?.disconnect();o.gain.disconnect();o.exprGain?.disconnect();o.exprDepth?.disconnect();o.filter?.disconnect()}
+ stealVoice(obj){
+  if(!obj||!this.ctx)return;const t=this.ctx.currentTime;try{try{obj.gain.gain.cancelAndHoldAtTime(t)}catch{obj.gain.gain.cancelScheduledValues(t)}obj.gain.gain.setTargetAtTime(.00001,t,.004);for(const node of obj.nodes)try{node.stop(t+.028)}catch{}}catch{}
+  obj.releasing=true;if(this.notes.get(obj.key)===obj)this.notes.delete(obj.key);this.all.delete(obj);setTimeout(()=>{try{this.cleanupNote(obj)}catch{}},65)
+ }
  release(obj,release=obj?.release??.15,time){if(!obj||obj.releasing||!this.ctx)return;obj.releasing=true;const t=Math.max(this.ctx.currentTime,obj.when,time??0),end=t+Math.max(.02,release);try{obj.gain.gain.cancelAndHoldAtTime(t)}catch{obj.gain.gain.cancelScheduledValues(t)}obj.gain.gain.setTargetAtTime(.00001,t,Math.max(.008,release/5));for(const n of obj.nodes){try{n.stop(end+.07)}catch{}}
   if(this.offline)return;if(this.notes.get(obj.key)===obj)this.notes.delete(obj.key);setTimeout(()=>{this.all.delete(obj);this.cleanupNote(obj)},Math.max(0,(end-this.ctx.currentTime)*1000+100))}
  pitchBend(semitones){this.bend=100*clamp(semitones,-2,2);if(this.ctx)for(const o of this.all)for(const {node,cents} of o.pitches)node.detune.setTargetAtTime(cents+this.bend,this.ctx.currentTime,.02)}
