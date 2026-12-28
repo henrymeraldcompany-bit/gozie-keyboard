@@ -1,23 +1,24 @@
-import {normalizeMultisample,normalizeMultisampleBank} from './multisample.js?v=41';
-import {normalizeKeyboardFX} from './keyboard-effects.js?v=41';
-import {defaultSetlists,normalizeSetlists} from './setlists.js?v=41';
-import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=41';
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=41';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=41';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=41';
-import {normalizeLoopChord} from './chord-loop.js?v=41';
-import {normalizePads} from './pads.js?v=41';
-import {normalizeDrumSetup} from './drums.js?v=41';
-import {normalizeCustomStyles} from './style-creator.js?v=41';
-import {normalizeMidiPrefs} from './midi-routing.js?v=41';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=41';
-import {normalizeVocalPrefs} from './vocal.js?v=41';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=41';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=41';
-import {normalizeDeckPrefs} from './audio-decks.js?v=41';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=41';
-import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=41';
-import {resolveExpression} from './performance-expression.js?v=41';
+import {sampleFingerprint} from './sample-fingerprint.js?v=42';
+import {normalizeMultisample,normalizeMultisampleBank} from './multisample.js?v=42';
+import {normalizeKeyboardFX} from './keyboard-effects.js?v=42';
+import {defaultSetlists,normalizeSetlists} from './setlists.js?v=42';
+import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=42';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=42';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=42';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=42';
+import {normalizeLoopChord} from './chord-loop.js?v=42';
+import {normalizePads} from './pads.js?v=42';
+import {normalizeDrumSetup} from './drums.js?v=42';
+import {normalizeCustomStyles} from './style-creator.js?v=42';
+import {normalizeMidiPrefs} from './midi-routing.js?v=42';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=42';
+import {normalizeVocalPrefs} from './vocal.js?v=42';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=42';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=42';
+import {normalizeDeckPrefs} from './audio-decks.js?v=42';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=42';
+import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=42';
+import {resolveExpression} from './performance-expression.js?v=42';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -55,20 +56,89 @@ export function validateProject(raw,existing=emptyProject()){
  const settings=setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs,current.settings.vocalPrefs,current.settings.scaleBank,current.settings.deckPrefs,current.settings.otsOverrides);settings.sampleBank=normalizeSampleBank(own(raw.settings,'sampleBank')?raw.settings.sampleBank:raw.version===1?(current.settings.sampleBank||[]):[]);settings.multisampleBank=normalizeMultisampleBank(own(raw.settings,'multisampleBank')?raw.settings.multisampleBank:raw.version===1?(current.settings.multisampleBank||[]):[]);
  return {version:2,settings,registrationMemory,registrations:legacyRegistrations(registrationMemory),setlists:normalizeSetlists(own(raw,'setlists')?raw.setlists:raw.version===1?(current.setlists||defaultSetlists()):defaultSetlists()),userStyles:normalizeUserStyles(own(raw,'userStyles')?raw.userStyles:raw.version===1?(current.userStyles||[]):[],STYLES),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
 }
-const JOURNAL='gozie-workspace-v2',DB='gozie-keyboard-projects',KEY='workspace';
-const getLocal=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
+// V2 remains a readable full fallback for older installations and quota errors.
+// V3 is an atomic metadata journal referencing immutable, SHA-bound local PCM.
+// A complete IndexedDB backup remains independent of these localStorage blobs.
+export const STORAGE_KEYS={legacy:'gozie-workspace-v2',journal:'gozie-workspace-v3',pcm:'gozie-workspace-pcm-'};
+const {legacy:JOURNAL,journal:COMPACT,pcm:PCM_PREFIX}=STORAGE_KEYS,DB='gozie-keyboard-projects',KEY='workspace';
+const hashOK=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const validRevision=x=>x&&Number.isSafeInteger(x.rev)&&x.rev>=0&&object(x.project);
+function compareEntry(a,b){return (a?.rev||0)-(b?.rev||0)||String(a?.writer||'').localeCompare(String(b?.writer||''))}
+function readLocal(storage,key){try{const raw=storage.getItem(key);return {value:raw===null?null:JSON.parse(raw),bad:false}}catch{return {value:null,bad:true}}}
+function currentMirrorRank(storage){let best=null;for(const key of [COMPACT,JOURNAL]){try{const raw=storage.getItem(key);if(!raw)continue;
+ // All our journal variants put revision/writer first. Do not parse large PCM to inspect rank.
+ const match=/^\{"rev":(\d+)(?:,"writer":"([a-zA-Z0-9_-]+)")?[,}]/.exec(raw.slice(0,160));if(match&&Number.isSafeInteger(+match[1])){const rank={rev:+match[1],writer:match[2]||''};if(compareEntry(rank,best)>0)best=rank}
+ }catch{}}return best}
+function createEntry(snapshot,rank){
+ const {sampleBank=[],...settings}=snapshot.settings,assets=sampleBank.map(asset=>{const {pcm,...metadata}=asset;return {...metadata,pcmHash:sampleFingerprint(asset)}});
+ // Detach mutable live state once, without copying/serializing PCM.
+ const packed={...rank,format:1,project:copy({...snapshot,settings:{...settings,sampleBank:assets}})};
+ const full={...rank,project:{...packed.project,settings:{...packed.project.settings,sampleBank:packed.project.settings.sampleBank.map(({pcmHash,...metadata},i)=>({...metadata,pcm:sampleBank[i].pcm}))}}};
+ return {packed,full};
+}
+function referencedBlobs(journal){
+ if(!validRevision(journal)||journal.format!==1||!Array.isArray(journal.project.settings?.sampleBank))throw Error('Invalid compact journal');
+ const hashes=journal.project.settings.sampleBank.map(a=>a?.pcmHash);if(!hashes.every(hashOK))throw Error('Invalid compact asset identity');return new Set(hashes);
+}
+function hydrateCompact(entry,storage,fullSources){
+ referencedBlobs(entry);const bank=entry.project.settings.sampleBank.map(({pcmHash,...metadata})=>{
+  const matches=pcm=>typeof pcm==='string'&&sampleFingerprint({...metadata,pcm})===pcmHash;
+  let pcm;try{pcm=storage.getItem(PCM_PREFIX+pcmHash)}catch{}
+  if(!matches(pcm)){pcm=null;for(const candidate of fullSources){for(const asset of Array.isArray(candidate?.project?.settings?.sampleBank)?candidate.project.settings.sampleBank:[]){if(asset?.rate===metadata.rate&&asset?.frames===metadata.frames&&matches(asset.pcm)){pcm=asset.pcm;break}}if(pcm!==null)break}}
+  if(!matches(pcm))throw Error('Missing or changed local PCM');
+  return {...metadata,pcm};
+ });
+ return {...entry.project,settings:{...entry.project.settings,sampleBank:bank}};
+}
+// Never automatically evict immutable PCM keys: another open tab may still be
+// committing an edit using them. The origin's finite quota is the bound. On
+// pressure, use the atomic full V2 mirror as an alternate exact PCM source;
+// repeated edits can still use compact metadata when the full source matches.
+function writeMirror(storage,job,cache){
+ if(compareEntry(job.full,currentMirrorRank(storage))<0)return false;
+ const legacyAssets=()=>{const raw=storage.getItem(JOURNAL);if(cache.raw!==raw){cache.raw=raw;cache.assets=new Map();try{const bank=JSON.parse(raw||'null')?.project?.settings?.sampleBank;if(Array.isArray(bank))for(const asset of bank){const h=sampleFingerprint(asset);if(hashOK(h))cache.assets.set(h,asset.pcm)}}catch{}}return cache.assets||new Map()};
+ const compact=preferLegacy=>{const legacy=preferLegacy?legacyAssets():null,legacyRaw=cache.raw;let usesLegacy=false;for(const [i,asset] of job.packed.project.settings.sampleBank.entries()){if(!hashOK(asset.pcmHash))throw Error('Invalid sample identity');const key=PCM_PREFIX+asset.pcmHash,pcm=job.full.project.settings.sampleBank[i].pcm;
+  if(storage.getItem(key)!==pcm){if(legacy?.get(asset.pcmHash)===pcm)usesLegacy=true;else storage.setItem(key,pcm)}
+ }if(usesLegacy&&storage.getItem(JOURNAL)!==legacyRaw)throw Error('Legacy PCM source changed');if(compareEntry(job.full,currentMirrorRank(storage))<0)return false;storage.setItem(COMPACT,JSON.stringify(job.packed));return true};
+ // Once quota pressure has been observed, reuse matching full-fallback assets
+ // rather than repeatedly attempting the same large failed allocation.
+ try{return compact(cache.preferLegacy)}catch{cache.preferLegacy=true;try{return compact(true)}catch{}}
+ try{if(compareEntry(job.full,currentMirrorRank(storage))<0)return false;storage.setItem(JOURNAL,JSON.stringify(job.full));return true}catch{return false}
+}
 function openDB(){return new Promise(resolve=>{try{const req=indexedDB.open(DB,1);let done=false;const finish=v=>{if(done){v?.close();return}done=true;clearTimeout(timer);resolve(v)},timer=setTimeout(()=>finish(null),1800);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('projects'))req.result.createObjectStore('projects')};req.onsuccess=()=>finish(req.result);req.onerror=req.onblocked=()=>finish(null)}catch{resolve(null)}})}
 function readDB(db){return new Promise(resolve=>{try{const r=db.transaction('projects').objectStore('projects').get(KEY);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>resolve(null)}catch{resolve(null)}})}
-function writeDB(db,entry){return new Promise((resolve,reject)=>{try{const t=db.transaction('projects','readwrite');t.objectStore('projects').put(entry,KEY);t.oncomplete=()=>resolve();t.onerror=t.onabort=()=>reject(t.error||Error('Storage transaction failed'))}catch(err){reject(err)}})}
-export async function openProjectStore(){
- const db=await openDB(),journal=getLocal(JOURNAL),disk=db?await readDB(db):null,sorted=[journal,disk].filter(x=>x&&Number.isFinite(x.rev)&&x.project).sort((a,b)=>b.rev-a.rev);let project=null,rev=0,warning='';
- for(const x of sorted){try{project=validateProject(x.project);rev=x.rev;break}catch{warning='Some saved data could not be read; old storage was retained.'}}
- if(!project){const legacy=getLocal('gozie-keyboard-v1'),seq=getLocal('gozie-sequencer-v1');project=emptyProject();try{if(legacy?.settings)project=validateProject({...legacy,version:1},project);if(seq)project.sequencer=sequence(seq)}catch{warning='Older data could not all be migrated; original storage retained.'}}
- let pending=Promise.resolve(),last=rev;
- return {project,warning,mode:db?'IndexedDB':'local storage',save(snapshot,{mirror=true}={}){
-  const {sampleBank=[],...settings}=snapshot.settings,project=copy({...snapshot,settings});project.settings.sampleBank=sampleBank.map(x=>({...x,mapping:{...x.mapping}}));const entry={rev:last=Math.max(last+1,Date.now()),project};let mirrored=false;
-  // A small synchronous journal avoids lost changes during a quick reload; IndexedDB stores larger projects.
-  if(mirror){try{localStorage.setItem(JOURNAL,JSON.stringify(entry));mirrored=true}catch{}}
-  const task=pending.catch(()=>{}).then(async()=>{if(db){try{await writeDB(db,entry);if(!mirrored)try{localStorage.setItem(JOURNAL,JSON.stringify(entry))}catch{};return true}catch{}}if(mirrored)return true;if(!mirror){try{localStorage.setItem(JOURNAL,JSON.stringify(entry));return true}catch{}}return false});pending=task;return task;
+function writeDB(db,entry){return new Promise((resolve,reject)=>{try{const t=db.transaction('projects','readwrite'),store=t.objectStore('projects'),read=store.get(KEY);let accepted=false;
+ read.onsuccess=()=>{if(!validRevision(read.result)||compareEntry(entry,read.result)>=0){try{store.put(entry,KEY);accepted=true}catch(err){try{t.abort()}catch{}reject(err)}}};
+ t.oncomplete=()=>resolve(accepted?true:'superseded');t.onerror=t.onabort=()=>reject(t.error||Error('Storage transaction failed'))}catch(err){reject(err)}})}
+// Adapter also used by deterministic failure/recovery tests.
+export function createProjectStore({storage,disk=null,writeDisk=null,clock=Date.now,writer=globalThis.crypto?.randomUUID?.()||'writer-'+Math.random().toString(36).slice(2),deferMs=160}={}){
+ const legacy=readLocal(storage,JOURNAL),compact=readLocal(storage,COMPACT),sorted=[{entry:compact.value,compact:true},{entry:legacy.value},{entry:disk}].filter(x=>validRevision(x.entry)).sort((a,b)=>compareEntry(b.entry,a.entry));
+ let project=null,rev=0,warning=(legacy.bad||compact.bad||(legacy.value&&!validRevision(legacy.value))||(compact.value&&!validRevision(compact.value)))?'Some saved data could not be read; old storage was retained.':'';
+ for(const x of sorted){try{project=validateProject(x.compact?hydrateCompact(x.entry,storage,[disk,legacy.value]):x.entry.project);rev=x.entry.rev;break}catch{warning='Some saved data could not be read; old storage was retained.'}}
+ if(!project){const old=readLocal(storage,'gozie-keyboard-v1').value,seq=readLocal(storage,'gozie-sequencer-v1').value;project=emptyProject();try{if(old?.settings)project=validateProject({...old,version:1},project);if(seq)project.sequencer=sequence(seq)}catch{warning='Older data could not all be migrated; original storage retained.'}}
+ let last=Math.max(rev,...sorted.map(x=>x.entry.rev)),queued=null,active=null,timer=null,lastBank=project.settings.sampleBank,mirrorCache={raw:undefined,assets:null,preferLegacy:validRevision(legacy.value)};
+ const finish=(job,ok)=>{for(const done of job.waiters)done(ok)};
+ function flush(){
+  clearTimeout(timer);timer=null;if(active||!queued)return active?.promise;const job=queued;queued=null;active=job;
+  job.promise=(async()=>{let ok=job.mirrored,superseded=false;try{if(writeDisk){const outcome=await writeDisk(job.full);superseded=outcome==='superseded';ok=outcome===true||ok}}catch{}
+   // Only the newest pending snapshot may fall back to the synchronous mirror.
+   if(!job.mirrored&&!queued&&!superseded){const mirrored=writeMirror(storage,job,mirrorCache);ok=ok||mirrored}
+   if(!ok&&queued)queued.waiters.unshift(...job.waiters);else finish(job,ok);
+  })().finally(()=>{active=null;if(queued){if(queued.immediate)flush();else schedule()}});
+  return job.promise;
+ }
+ function schedule(){if(!timer&&!active&&queued)timer=setTimeout(flush,deferMs)}
+ return {project,warning,mode:writeDisk?'IndexedDB':'local storage',flush,save(snapshot,{mirror=true}={}){
+  const rank={rev:last=Math.max(last+1,clock(),(currentMirrorRank(storage)?.rev||0)+1),writer},job=createEntry(snapshot,rank),assetChanged=snapshot.settings.sampleBank!==lastBank;
+  lastBank=snapshot.settings.sampleBank;job.mirrored=mirror&&writeMirror(storage,job,mirrorCache);job.immediate=assetChanged||!job.mirrored;job.waiters=[];
+  if(!writeDisk){if(!mirror)job.mirrored=writeMirror(storage,job,mirrorCache);return Promise.resolve(job.mirrored)}
+  // A successful local mirror already guarantees a fast-reload recovery.
+  const result=job.mirrored?Promise.resolve(true):new Promise(resolve=>job.waiters.push(resolve));
+  if(queued)job.waiters.unshift(...queued.waiters);queued=job;
+  if(job.immediate)flush();else schedule();return result;
  }};
+}
+export async function openProjectStore(){
+ const db=await openDB();let storage=null;try{storage=globalThis.localStorage}catch{}const store=createProjectStore({storage,disk:db?await readDB(db):null,writeDisk:db?entry=>writeDB(db,entry):null});
+ globalThis.addEventListener?.('pagehide',()=>store.flush());return store;
 }
