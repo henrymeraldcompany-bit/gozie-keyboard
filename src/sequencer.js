@@ -1,8 +1,8 @@
-import {normalizeSampleMapping} from './sample-instruments.js?v=34';
-import {resolveCompressor} from './dynamics-insert.js?v=34';
-import {VOICES} from './music.js?v=34';
-import {clamp,vlq} from './music.js?v=34';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=34';
+import {normalizeSampleMapping} from './sample-instruments.js?v=35';
+import {resolveCompressor} from './dynamics-insert.js?v=35';
+import {VOICES} from './music.js?v=35';
+import {clamp,vlq} from './music.js?v=35';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=35';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
