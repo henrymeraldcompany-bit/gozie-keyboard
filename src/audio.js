@@ -1,16 +1,16 @@
-import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=50';
-import {createOutputGuard} from './output-guard.js?v=50';
-import {instrumentProfile} from './expressive-instruments.js?v=50';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=50';
-import {resolveMultisample} from './multisample.js?v=50';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=50';
-import {VOICES,clamp} from './music.js?v=50';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=50';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=50';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=50';
-import {tunedFrequency} from './scale-tuning.js?v=50';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=50';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=50';
+import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=51';
+import {createOutputGuard} from './output-guard.js?v=51';
+import {instrumentProfile} from './expressive-instruments.js?v=51';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=51';
+import {resolveMultisample} from './multisample.js?v=51';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=51';
+import {VOICES,clamp} from './music.js?v=51';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=51';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=51';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=51';
+import {tunedFrequency} from './scale-tuning.js?v=51';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=51';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=51';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.sustainedWaves=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){
@@ -172,8 +172,8 @@ export class Synth{
   const c=this.ctx,t=Math.max(c.currentTime,when??c.currentTime),note=mapDrumNote(n),setup=this.drumSetup,edit=drumEdit(setup,note);
   const vol=clamp(Number.isFinite(velocity)?velocity:0,0,1)*edit.level;
   if(vol<=0)return;
-  const key=setup.kit+':'+note;let buffer=this.drumBuffers.get(key);
-  if(!buffer){const pcm=makeDrumPCM(note,setup.kit,c.sampleRate);buffer=c.createBuffer(1,pcm.length,c.sampleRate);buffer.copyToChannel(pcm,0);if(this.drumBuffers.size>=64)this.drumBuffers.delete(this.drumBuffers.keys().next().value);this.drumBuffers.set(key,buffer)}
+  const key=drumBufferKey(note,setup.kit,velocity,setup.model);let buffer=this.drumBuffers.get(key);
+  if(!buffer){const pcm=makeDrumPCM(note,setup.kit,c.sampleRate,velocity,setup.model);buffer=c.createBuffer(1,pcm.length,c.sampleRate);buffer.copyToChannel(pcm,0);if(this.drumBuffers.size>=64)this.drumBuffers.delete(this.drumBuffers.keys().next().value);this.drumBuffers.set(key,buffer)}
   // One-shot tails retain natural decay, independent of MIDI held-note length.
   // A pedal/closed/open hi-hat chokes a preceding open hat in its own track.
   if([42,44,46].includes(note))for(const o of this.drums){if(o.note===46&&o.part===part&&o.group===group&&o.when<=t){

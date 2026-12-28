@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {DRUM_KITS,DRUM_NOTES,makeDrumPCM,defaultDrumSetup,normalizeDrumSetup,drumName,drumEdit,mapDrumNote} from '../src/drums.js';
+import {DRUM_KITS,DRUM_NOTES,makeDrumPCM,makeClassicDrumPCM,drumVelocityLayer,drumBufferKey,defaultDrumSetup,normalizeDrumSetup,drumName,drumEdit,mapDrumNote} from '../src/drums.js';
 import {emptyProject,validateProject} from '../src/project.js';
 const hash=b=>createHash('sha256').update(new Uint8Array(b.buffer,b.byteOffset,b.byteLength)).digest('hex');
 const rms=b=>Math.sqrt(b.reduce((sum,x)=>sum+x*x,0)/b.length);
@@ -44,4 +44,38 @@ test('kit and per-note edits round-trip through project, registration and playli
  const old={...p.settings};delete old.drumKit;
  assert.deepEqual(validateProject({version:1,settings:old},next).settings.drumKit,p.settings.drumKit);
  assert.deepEqual(validateProject({...p,settings:old}).settings.drumKit,defaultDrumSetup());
+});
+test('Classic original PCM stays exactly reproducible, unchanged families retain exact waveform',()=>{
+ const old=[
+  [36,'studio','255baa0a42dcecd2ed72de81bc529e0adb3bc6792214d2eabf67d3f04ca1e4da'],
+  [38,'studio','a5e93bd910cd721f5632aba6c4b89941095bc012c66146221775146cac84ccc3'],
+  [42,'studio','b4351be3b71e774a433f5f2efac19ef6120f39446dfcaa65aa1e93a93747c2d6'],
+  [46,'electro','c761c7f2f6312a6f2fbc4fc1187d6e97cbd9196071c15684177eec7542ab2325'],
+  [50,'brush','cc74e28defa53403e81ef20c5181296f8a5b8c1a4d196a23192c2e53947c8db9'],
+  [49,'world','71fb221abdd8cd815b48d3383a26a9f2742c77f92ac2820154ff17fd7edafe57']
+ ];
+ for(const [n,k,h] of old){assert.equal(hash(makeClassicDrumPCM(n,k,16000)),h);assert.equal(hash(makeDrumPCM(n,k,16000,.1,'classic')),h);assert.equal(hash(makeDrumPCM(n,k,16000,1,'classic')),h)}
+ const changed=[35,36,38,40,41,42,43,44,45,46,47,48,50];
+ for(const note of DRUM_NOTES.map(x=>x.note).filter(n=>!changed.includes(n))){assert.equal(hash(makeDrumPCM(note,'studio',16000,.25)),hash(makeClassicDrumPCM(note,'studio',16000)));assert.equal(drumBufferKey(note,'studio',.25),drumBufferKey(note,'studio',1))}
+});
+test('velocity shapes actual original drum attack spectrum and controlled energy without merely amplifying samples',()=>{
+ const sr=44100,changed=[35,36,38,40,41,42,43,44,45,46,47,48,50],ratio=(b,cut)=>{let l=0;const a=1-Math.exp(-2*Math.PI*cut/sr),x=b.slice(0,Math.min(1764,b.length));return rms(x.map(v=>{l+=a*(v-l);return v-l}))/rms(x)};
+ for(const n of changed){const soft=makeDrumPCM(n,'studio',sr,.25),hard=makeDrumPCM(n,'studio',sr,1),cut=[42,44,46].includes(n)?4000:1000;
+  assert(ratio(hard,cut)>ratio(soft,cut)*1.04,'harder strike brighter '+n);
+  assert(Math.abs(rms(hard)/rms(soft)-1)<.005,'layer shape, not volume '+n);assert.notEqual(hash(soft),hash(hard));assert.equal(hash(hard),hash(makeDrumPCM(n,'studio',sr,1)));
+  assert.equal(hard[0],0);assert.equal(hard.at(-1),0);assert(rms(hard.slice(Math.floor(hard.length*.6)))<.10*rms(hard.slice(0,Math.floor(hard.length*.2))));
+ }
+ for(const n of [42,44])assert(makeDrumPCM(n,'studio',sr,1).length<.13*sr);
+ const open=makeDrumPCM(46,'studio',sr,1);assert(rms(open.slice(Math.floor(sr*.12),Math.floor(sr*.22)))>.01);
+ assert.equal(drumVelocityLayer(36,.24),1);assert.equal(drumVelocityLayer(36,.3),1);assert.equal(drumBufferKey(36,'studio',.24),drumBufferKey(36,'studio',.30));assert.notEqual(drumBufferKey(36,'studio',.24),drumBufferKey(36,'studio',1));assert.equal(drumVelocityLayer(36,1,'classic'),-1);
+});
+test('five deterministic velocity layers across four kits and sample rates are bounded, level-stable and retain model setup',()=>{
+ const changed=[35,36,38,40,41,42,43,44,45,46,47,48,50];
+ for(const sr of [8000,16000,44100,48000,96000,192000])for(const k of DRUM_KITS)for(const n of changed){
+  let prior=0;for(let layer=0;layer<=4;layer++){const wave=makeDrumPCM(n,k.id,sr,layer/4),r=rms(wave);
+   assert(wave.every(x=>Number.isFinite(x)&&Math.abs(x)<=.900001));assert(r>.012);assert(r>=prior*.995,'layer RMS does not drop with velocity '+[sr,k.id,n,layer]);prior=r;
+  }
+ }
+ const p=emptyProject();p.settings.drumKit={kit:'electro',edits:{36:{level:.8,tune:3}},model:'classic'};p.registrations=[p.settings];p.playlist=[{name:'Classic setup',setup:p.settings}];const result=validateProject(JSON.parse(JSON.stringify(p)));for(const s of [result.settings,result.registrations[0],result.playlist[0].setup])assert.deepEqual(s.drumKit,p.settings.drumKit);
+ assert.equal(normalizeDrumSetup({...p.settings.drumKit,model:'expressive'}).model,undefined);assert.equal(normalizeDrumSetup({...p.settings.drumKit,model:'invalid'}).model,undefined);
 });
