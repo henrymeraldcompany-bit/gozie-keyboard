@@ -1,13 +1,13 @@
-import {normalizeMultisample,multisampleProblems} from './multisample.js?v=45';
-import {practiceSteps,practicePlan,WaitPractice} from './wait-practice.js?v=45';
-import {sampleLabel,sampleFor} from './sample-instruments.js?v=45';
-import {VOICES,noteName,clamp} from './music.js?v=45';
-import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=45';
-import {renderSequenceWAV} from './wav.js?v=45';
-import {DRUM_KITS,drumName} from './drums.js?v=45';
-import {meterBar,normalizeCues,scoreChannel,songMarkers,markerPosition,markerSection,activeScoreCues} from './score.js?v=45';
-import {renderScorePanel,updateScorePanel} from './score-ui.js?v=45';
-import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=45';
+import {normalizeMultisample,multisampleProblems} from './multisample.js?v=46';
+import {practiceSteps,practicePlan,WaitPractice} from './wait-practice.js?v=46';
+import {sampleLabel,sampleFor} from './sample-instruments.js?v=46';
+import {VOICES,noteName,clamp} from './music.js?v=46';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=46';
+import {renderSequenceWAV} from './wav.js?v=46';
+import {DRUM_KITS,drumName} from './drums.js?v=46';
+import {meterBar,normalizeCues,scoreChannel,songMarkers,markerPosition,markerSection,activeScoreCues} from './score.js?v=46';
+import {renderScorePanel,updateScorePanel} from './score-ui.js?v=46';
+import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=46';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';
@@ -169,5 +169,5 @@ export function createSequencer({synth,midiOut,midiWhen,getState,enableAudio,not
  }
  function bind(el){element=el;el.onclick=handleClick;el.onchange=handleChange;el.oninput=e=>{const key=e.target.dataset.seqComp;if(key&&COMPRESSOR_PARAMS[key]){e.stopPropagation();const t=song.tracks[channel];t.compressor=resolveCompressor({...t.compressor,[key]:Number(e.target.value)});e.target.closest('label').querySelector('output').textContent=t.compressor[key];synth.updateSong(song.tracks);persist();return}const d=e.target.dataset.seqParam;if(!d)return;e.stopPropagation();const [param,index]=d.split(':');song.tracks[Number(index)][param]=Number(e.target.value);synth.updateSong(song.tracks);persist()};status()}
  function unbind(el){if(element===el)element=null;el.onclick=null;el.onchange=null;el.oninput=null}
- return {render,bind,unbind,practicePress,practiceRelease,clearPracticeHeld,cancelPractice,practiceSnapshot,get practicing(){return !!practice},stepRecord,loadRecording,stop,pause,snapshot,restore,get playing(){return playing},get armed(){return armed}};
+ return {render,bind,unbind,practicePress,practiceRelease,clearPracticeHeld,cancelPractice,practiceSnapshot,get practicing(){return !!practice},stepRecord,loadRecording,stop,pause,snapshot,restore,get playing(){return playing},get armed(){return armed},get busy(){return loading||exporting}};
 }

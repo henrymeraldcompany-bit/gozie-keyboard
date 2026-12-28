@@ -1,15 +1,15 @@
-import {createOutputGuard} from './output-guard.js?v=45';
-import {instrumentProfile} from './expressive-instruments.js?v=45';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=45';
-import {resolveMultisample} from './multisample.js?v=45';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=45';
-import {VOICES,clamp} from './music.js?v=45';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=45';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=45';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=45';
-import {tunedFrequency} from './scale-tuning.js?v=45';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=45';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=45';
+import {createOutputGuard} from './output-guard.js?v=46';
+import {instrumentProfile} from './expressive-instruments.js?v=46';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=46';
+import {resolveMultisample} from './multisample.js?v=46';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=46';
+import {VOICES,clamp} from './music.js?v=46';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=46';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=46';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=46';
+import {tunedFrequency} from './scale-tuning.js?v=46';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=46';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=46';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){

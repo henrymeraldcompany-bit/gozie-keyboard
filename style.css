@@ -164,3 +164,8 @@ body.stage-mode #stage{background:#17483f;color:#a2fff0}
 #keyboard .key.active::after{content:'';position:absolute;left:10%;right:10%;bottom:2px;height:2px;border-radius:2px;background:#54dbc7;box-shadow:0 0 7px #54dbc77a;pointer-events:none}
 #keyboard .key.active span{transform:translateY(1px)}
 @media(prefers-reduced-motion:reduce){#keyboard .key{transition:none}}
+
+/* The existing offline badge is also the accessible update control; no
+   extra row or scrolling is added to the fixed performance layout. */
+#offline.offline-update{white-space:nowrap;min-width:0;max-width:100%;border-color:transparent;background:transparent;padding:3px 5px;min-height:26px;color:var(--muted);font-size:9px}#offline.offline-update.ready{color:var(--accent)}#offline.offline-update.update-available{color:var(--gold);border-color:var(--gold);background:#4b391e55}#offline.offline-update:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:600px) and (orientation:portrait),(orientation:landscape) and (max-height:600px) and (min-width:600px){#offline.offline-update{min-height:20px;padding:2px 3px;font-size:8px}}
