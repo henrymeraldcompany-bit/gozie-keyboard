@@ -1,4 +1,4 @@
-import {VOICES} from './music.js?v=35';
+import {VOICES} from './music.js?v=36';
 export const MODELS=['piano','fm','organ','pluck','bass','strings','pad','choir','flute','brass','reed','lead','custom','modal','string','rotary','air'];
 export const WAVES=['sine','triangle','square','sawtooth'];
 export const PATCH_PARAMS={

@@ -1,32 +1,32 @@
-import {SETLIST_LIMIT,SETLIST_ENTRY_LIMIT,SETLIST_FILE_LIMIT,defaultSetlists,activeSetlist,selectedSetlistEntry,selectSetlist,addSetlist,renameSetlist,deleteSetlist,addSetlistEntry,selectSetlistEntry,editSetlistEntry,relinkSetlistEntry,removeSetlistEntry,moveSetlistEntry,stepSetlist,searchSetlist,setlistFile,importSetlistFile} from './setlists.js?v=35';
-import {MAX_PHRASE_FILE,STYLE_IMPORT_MODES,PAD_IMPORT_MODES,readPhraseMIDI,previewStylePhrase,previewPadPhrase} from './midi-phrase.js?v=35';
-import {SAMPLE_LIMIT,MAX_SAMPLE_PCM,MAX_SAMPLE_FILE,SAMPLE_PARAMS,normalizeSampleMapping,sampleFor,sampleLabel,addWavSample,importSampleAsset,sampleAssetFile,updateSampleMapping,referencesSample} from './sample-instruments.js?v=35';
-import {ChordGesture,chordEligible} from './chord-fingering.js?v=35';
-import {boundaryTransition,dedicatedFill,fillDestination} from './arranger-transition.js?v=35';
-import {MidiClockFollower,MIDI_CLOCK} from './midi-clock.js?v=35';
-import {ScheduledRecordingEvents} from './recording-events.js?v=35';
-import {Synth} from './audio.js?v=35';
-import {VOICES,STYLES,PARTS,NOTE_NAMES,NOTES,CHORD_TYPES,FINGERING_MODES,FINGERING_HELP,defaultState,makeChord,patternEvents,exportMIDI,noteName,clamp} from './music.js?v=35';
+import {SETLIST_LIMIT,SETLIST_ENTRY_LIMIT,SETLIST_FILE_LIMIT,defaultSetlists,activeSetlist,selectedSetlistEntry,selectSetlist,addSetlist,renameSetlist,deleteSetlist,addSetlistEntry,selectSetlistEntry,editSetlistEntry,relinkSetlistEntry,removeSetlistEntry,moveSetlistEntry,stepSetlist,searchSetlist,setlistFile,importSetlistFile} from './setlists.js?v=36';
+import {MAX_PHRASE_FILE,STYLE_IMPORT_MODES,PAD_IMPORT_MODES,readPhraseMIDI,previewStylePhrase,previewPadPhrase} from './midi-phrase.js?v=36';
+import {SAMPLE_LIMIT,MAX_SAMPLE_PCM,MAX_SAMPLE_FILE,SAMPLE_PARAMS,normalizeSampleMapping,sampleFor,sampleLabel,addWavSample,importSampleAsset,sampleAssetFile,updateSampleMapping,referencesSample} from './sample-instruments.js?v=36';
+import {ChordGesture,chordEligible} from './chord-fingering.js?v=36';
+import {boundaryTransition,dedicatedFill,fillDestination} from './arranger-transition.js?v=36';
+import {MidiClockFollower,MIDI_CLOCK} from './midi-clock.js?v=36';
+import {ScheduledRecordingEvents} from './recording-events.js?v=36';
+import {Synth} from './audio.js?v=36';
+import {VOICES,STYLES,PARTS,NOTE_NAMES,NOTES,CHORD_TYPES,FINGERING_MODES,FINGERING_HELP,defaultState,makeChord,patternEvents,exportMIDI,noteName,clamp} from './music.js?v=36';
 
-import {MODELS,WAVES,PATCH_PARAMS,MIX_PARAMS,resolvePatch,resolveMix,normalizePatchBank,addVoicePatch,voicePatchFile,importVoicePatch} from './voice-editor.js?v=35';
-import {openProjectStore,validateProject} from './project.js?v=35';
-import {stepOptions,chordSteps,loopPosition,capturePoint,finishCapture,normalizeLoopChord} from './chord-loop.js?v=35';
-import {defaultPads,normalizePads,PAD_BANK_NAMES,padPitch,togglePadNote} from './pads.js?v=35';
-import {createSequencer} from './sequencer-ui.js?v=35';
-import {DRUM_KITS,DRUM_NOTES,normalizeDrumSetup,drumEdit,drumName} from './drums.js?v=35';
-import {STYLE_TRACKS,LEGACY_TRACKS,STYLE_SECTIONS,sectionGrid,sectionIsCustom,fillUsesLegacy,sectionTransport,toggleStyleStep,copyStyleSection,clearStyleSection,resetStyleSection,resetWholeStyle,phraseGroup,phraseBars,phraseBarKey,phraseBarIndex,extendablePhrase,defaultPhraseBars,MAX_STYLE_BARS,styleBarChoices,resizeStylePhrase,styleNoteTrack,setStyleNoteTrack,replaceStyleNoteBars,putStyleNote,removeStyleNote,seedStyleNotes} from './style-creator.js?v=35';
-import {MidiRouter,normalizeMidiPrefs,defaultMidiPrefs,decodeMidi,PERFORMANCE_ACTIONS,MidiControlLatch,controllerBindings,editController,addController,removeController,freeControlCC,CONTROL_LIMIT} from './midi-routing.js?v=35';
-import {BANK_LIMIT,SLOT_COUNT,SEQUENCE_LIMIT,FREEZE_CATEGORIES,defaultRegistrationMemory,currentBank,legacyRegistrations,migrateLegacyRegistrations,selectBank,addBank,renameBank,deleteBank,saveSlot,renameSlot,clearSlot,setFreeze,appendSequence,removeSequence,moveSequence,resetSequence,setSequenceWrap,stepSequence,registrationRecall,registrationReferences,resolveRegistrationReference} from './registration-memory.js?v=35';
-import {VocalChannel,defaultVocalPrefs,normalizeVocalPrefs,VOCAL_PARAMETERS,stopStream} from './vocal.js?v=35';
-import {USER_STYLE_LIMIT,runtimeStyle,validateUserStyle,snapshotUserStyle,recallUserStyle,insertUserStyle,updateUserStyle,deleteUserStyle,userStyleDirty,toggleUserBase,resizeUserStyle,styleFile,importUserStyle} from './user-styles.js?v=35';
-import {SCALE_PRESETS,defaultScale,normalizeScale,scaleOffsets,editScaleDegree,saveScale,noteCents} from './scale-tuning.js?v=35';
-import {LocalAudioDecks,normalizeDeckPrefs,formatDeckTime,normalizeDeckNotice,appendDeckNotice} from './audio-decks.js?v=35';
-import {resolvedOTS,applyOTS,captureOTS,saveOTS} from './ots.js?v=35';
-import {SessionAudioRecorder} from './audio-take.js?v=35';
-import {VisibleWakeLock} from './wake-lock.js?v=35';
-import {COMPRESSOR_PARAMS,MASTER_EQ_PARAMS,resolveCompressor,resolveMasterFX,defaultMasterFX} from './dynamics-insert.js?v=35';
-import {EXPRESSION_PARAMS,resolveExpression,MidiExpressionTracker} from './performance-expression.js?v=35';
-import {NOTE_TRACKS,NOTE_MODES,NOTE_TRACK_PARTS,MAX_TRACK_NOTES,normalizeStyleNote,styleNotePitch} from './style-notes.js?v=35';
+import {MODELS,WAVES,PATCH_PARAMS,MIX_PARAMS,resolvePatch,resolveMix,normalizePatchBank,addVoicePatch,voicePatchFile,importVoicePatch} from './voice-editor.js?v=36';
+import {openProjectStore,validateProject} from './project.js?v=36';
+import {stepOptions,chordSteps,loopPosition,capturePoint,finishCapture,normalizeLoopChord} from './chord-loop.js?v=36';
+import {defaultPads,normalizePads,PAD_BANK_NAMES,padPitch,togglePadNote} from './pads.js?v=36';
+import {createSequencer} from './sequencer-ui.js?v=36';
+import {DRUM_KITS,DRUM_NOTES,normalizeDrumSetup,drumEdit,drumName} from './drums.js?v=36';
+import {STYLE_TRACKS,LEGACY_TRACKS,STYLE_SECTIONS,sectionGrid,sectionIsCustom,fillUsesLegacy,sectionTransport,toggleStyleStep,copyStyleSection,clearStyleSection,resetStyleSection,resetWholeStyle,phraseGroup,phraseBars,phraseBarKey,phraseBarIndex,extendablePhrase,defaultPhraseBars,MAX_STYLE_BARS,styleBarChoices,resizeStylePhrase,styleNoteTrack,setStyleNoteTrack,replaceStyleNoteBars,putStyleNote,removeStyleNote,seedStyleNotes} from './style-creator.js?v=36';
+import {MidiRouter,normalizeMidiPrefs,defaultMidiPrefs,decodeMidi,PERFORMANCE_ACTIONS,MidiControlLatch,controllerBindings,editController,addController,removeController,freeControlCC,CONTROL_LIMIT} from './midi-routing.js?v=36';
+import {BANK_LIMIT,SLOT_COUNT,SEQUENCE_LIMIT,FREEZE_CATEGORIES,defaultRegistrationMemory,currentBank,legacyRegistrations,migrateLegacyRegistrations,selectBank,addBank,renameBank,deleteBank,saveSlot,renameSlot,clearSlot,setFreeze,appendSequence,removeSequence,moveSequence,resetSequence,setSequenceWrap,stepSequence,registrationRecall,registrationReferences,resolveRegistrationReference} from './registration-memory.js?v=36';
+import {VocalChannel,defaultVocalPrefs,normalizeVocalPrefs,VOCAL_PARAMETERS,stopStream} from './vocal.js?v=36';
+import {USER_STYLE_LIMIT,runtimeStyle,validateUserStyle,snapshotUserStyle,recallUserStyle,insertUserStyle,updateUserStyle,deleteUserStyle,userStyleDirty,toggleUserBase,resizeUserStyle,styleFile,importUserStyle} from './user-styles.js?v=36';
+import {SCALE_PRESETS,defaultScale,normalizeScale,scaleOffsets,editScaleDegree,saveScale,noteCents} from './scale-tuning.js?v=36';
+import {LocalAudioDecks,normalizeDeckPrefs,formatDeckTime,normalizeDeckNotice,appendDeckNotice} from './audio-decks.js?v=36';
+import {resolvedOTS,applyOTS,captureOTS,saveOTS} from './ots.js?v=36';
+import {SessionAudioRecorder} from './audio-take.js?v=36';
+import {VisibleWakeLock} from './wake-lock.js?v=36';
+import {COMPRESSOR_PARAMS,MASTER_EQ_PARAMS,resolveCompressor,resolveMasterFX,defaultMasterFX} from './dynamics-insert.js?v=36';
+import {EXPRESSION_PARAMS,resolveExpression,MidiExpressionTracker} from './performance-expression.js?v=36';
+import {NOTE_TRACKS,NOTE_MODES,NOTE_TRACK_PARTS,MAX_TRACK_NOTES,normalizeStyleNote,styleNotePitch} from './style-notes.js?v=36';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const projectStore=await openProjectStore(),saved=projectStore.project;
 let deckNotice=null;try{deckNotice=normalizeDeckNotice(JSON.parse(sessionStorage.getItem('gozie-deck-notice')||'null'))}catch{}
@@ -535,5 +535,5 @@ const pointerMap=new Map();$('keyboard').addEventListener('pointerdown',e=>{cons
 const pcKeys='awsedftgyhujkolp;';document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;let i=pcKeys.indexOf(e.key.toLowerCase());if(i>=0){e.preventDefault();void press(60+i,'pc:'+e.code,.82)}if(e.code==='Escape'){localDecks.stopAll(false,'panic stop');stopMic();stopArranger();seq.pause();panic()}});document.addEventListener('keyup',e=>release('pc:'+e.code));window.addEventListener('blur',()=>{chordGesture.reset();for(const k of held.keys())release(k);releaseSustain();midiRouter.sustain(keyboardChannels(),false);pointerMap.clear()});window.addEventListener('pagehide',()=>{clearMidiInputNotes();clearTimeout(controllerSaveTimer);chordGesture.reset();disarmClock(true);resetPerformanceExpression();localDecks.stopAll(true,'page left');if(vocal?.recordArmed)markMicInterruption();stopMic(false);audioOpeningToken++;audioRecordingOpening=false;audioTake.teardown();wakeLock.release('Off');disableMidiOutput()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMidiInputNotes();if(screen==='Settings')renderScreen();chordGesture.reset();disarmClock(true);resetPerformanceExpression();localDecks.stopAll(false,'app hidden');wakeLock.hidden()}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&(micOpening||vocal?.stream)){markMicInterruption();stopMic()}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&midiRouter.enabled){disableMidiOutput();if(screen==='Settings')renderScreen()}});
 $('sections').innerHTML=['intro1','intro2','intro3','main0','main1','main2','main3','fill','break','ending1','ending2','ending3'].map((s,i)=>'<button data-section="'+s+'">'+(['INTRO I','INTRO II','INTRO III','MAIN A','MAIN B','MAIN C','MAIN D','FILL','BREAK','END I','END II','END III'][i])+'</button>').join('');
 drawKeyboard();renderScreen();if(projectStore.warning)toast(projectStore.warning);setTimeout(()=>{$('splash').classList.add('hide');setTimeout(()=>$('splash')?.remove(),350)},950);
-async function checkOffline(){const controller=navigator.serviceWorker.controller;if(!controller){$('offline').textContent='Preparing offline';return}const channel=new MessageChannel();let timeout;const ready=await new Promise(resolve=>{channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(e.data?.ready===true&&e.data?.version===35)};timeout=setTimeout(()=>resolve(false),2500);controller.postMessage({type:'CHECK_OFFLINE',version:35},[channel.port2])});channel.port1.close();$('offline').classList.toggle('ready',ready);$('offline').textContent=ready?'Offline ready':'Offline not ready'}
+async function checkOffline(){const controller=navigator.serviceWorker.controller;if(!controller){$('offline').textContent='Preparing offline';return}const channel=new MessageChannel();let timeout;const ready=await new Promise(resolve=>{channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(e.data?.ready===true&&e.data?.version===36)};timeout=setTimeout(()=>resolve(false),2500);controller.postMessage({type:'CHECK_OFFLINE',version:36},[channel.port2])});channel.port1.close();$('offline').classList.toggle('ready',ready);$('offline').textContent=ready?'Offline ready':'Offline not ready'}
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('controllerchange',checkOffline);navigator.serviceWorker.register('./sw.js').then(()=>checkOffline()).catch(()=>{$('offline').textContent='Online only'});window.addEventListener('online',checkOffline);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkOffline()})}else $('offline').textContent='Online only';

@@ -141,3 +141,5 @@ body.stage-mode #stage{background:#17483f;color:#a2fff0}
 @media(max-width:620px){.setlist-row>button:not(:first-child){padding:4px 6px;min-width:22px}.setlist-stage-buttons button{font-size:10px;padding:4px 3px}}
 
 .controller-row{min-width:0;margin-bottom:7px}.controller-row .row{align-items:center;flex-wrap:wrap}.controller-row select{max-width:100%;min-width:0}.controller-row label{min-width:0;max-width:100%}
+
+.seq-markers{min-width:0}.seq-markers .row{flex-wrap:wrap;align-items:flex-end}.seq-markers .field{min-width:0;max-width:100%}.seq-markers select{max-width:100%;min-width:0}.marker-reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:8px 0}.marker-reads>div{min-width:0;padding:6px;border:1px solid var(--line,#364251);border-radius:7px}.marker-reads strong{display:block;overflow-wrap:anywhere;white-space:pre-wrap;max-height:5em;overflow:auto}.marker-reads small{display:block;opacity:.72}

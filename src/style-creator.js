@@ -1,7 +1,7 @@
-import {dedicatedFill,fillDestination} from './arranger-transition.js?v=35';
+import {dedicatedFill,fillDestination} from './arranger-transition.js?v=36';
 // Original accompaniment editor. Legacy style-wide track overrides remain
 // the source of factory-derived variations until a particular section is edited.
-import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=35';
+import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=36';
 export const STYLE_TRACKS=['kick','snare','hat','crash','bass','chord','pad','phrase'];
 export const LEGACY_TRACKS=['kick','snare','hat','bass','chord'];
 export const STYLE_SECTIONS=[

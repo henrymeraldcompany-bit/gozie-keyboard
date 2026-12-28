@@ -73,3 +73,21 @@ export function activeScoreCues(cues,channel,tick){
  }
  result.lyric=lyrics.join(' / ');result.cue=text.join(' / ');return result;
 }
+
+// Markers are navigation points independent of the most recent lyric/text.
+// Same-tick markers are one destination, with all labels kept in source order.
+export function songMarkers(cues,channel){
+ const groups=new Map();
+ for(const c of cues||[])if(c.type==='marker'&&(c.channel==null||c.channel===channel)){const prior=groups.get(c.tick)||[];prior.push(c.text);groups.set(c.tick,prior)}
+ return [...groups].sort((a,b)=>a[0]-b[0]).map(([tick,texts])=>({tick,text:texts.join(' / ')}));
+}
+export function markerPosition(markers,tick){
+ let current=null,previous=null,next=null;
+ for(const m of markers){if(m.tick<=tick)current=m;if(m.tick<tick-.01)previous=m;if(m.tick>tick+.01){next=m;break}}
+ return {current,previous,next};
+}
+export function markerSection(markers,start,endTick){
+ const i=markers.findIndex(m=>m.tick===start);
+ if(i<0)return null;const end=Math.min(endTick,markers[i+1]?.tick??endTick);
+ return end>start?{start,end}:null;
+}
