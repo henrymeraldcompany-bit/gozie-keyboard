@@ -1,16 +1,16 @@
-import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=53';
-import {createOutputGuard} from './output-guard.js?v=53';
-import {instrumentProfile} from './expressive-instruments.js?v=53';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=53';
-import {resolveMultisample} from './multisample.js?v=53';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=53';
-import {VOICES,clamp} from './music.js?v=53';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=53';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=53';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=53';
-import {tunedFrequency} from './scale-tuning.js?v=53';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=53';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=53';
+import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=54';
+import {createOutputGuard} from './output-guard.js?v=54';
+import {instrumentProfile} from './expressive-instruments.js?v=54';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=54';
+import {resolveMultisample} from './multisample.js?v=54';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=54';
+import {VOICES,clamp} from './music.js?v=54';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=54';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=54';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=54';
+import {tunedFrequency} from './scale-tuning.js?v=54';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=54';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=54';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.sustainedWaves=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){
