@@ -6,9 +6,9 @@ import {resolvePatch,addVoicePatch,importVoicePatch,voicePatchFile} from '../src
 import {newSong,sanitizeSong} from '../src/sequencer.js';
 test('14 appended factory voices retain old IDs and have distinct physical profiles',()=>{
  assert.equal(VOICES[0].name,'Concert Piano');assert.equal(VOICES[31].name,'Air Bells');
- const signatures=VOICES.slice(32,46).map(v=>JSON.stringify(physicalProfile(v.model,v.color,.75)));
+ const legacyPhysical=VOICES.slice(32,46).map(v=>v.id===42?VOICES[56]:v);const signatures=legacyPhysical.map(v=>JSON.stringify(physicalProfile(v.model,v.color,.75)));
  assert.equal(new Set(signatures).size,14);assert(VOICES.slice(32,46).every(v=>v.id>=32));assert.equal(physicalProfile('piano',0,1),null);assert.equal(VOICES[46].model,'piano');assert.equal(VOICES[46].name,'Classic Piano');
- for(const v of VOICES.slice(32,46)){const p=physicalProfile(v.model,v.color,.75);assert(p.partials.every(x=>x.ratio>0&&x.level>0));assert(p.partials.reduce((n,x)=>n+x.level,0)<1.3)}
+ for(const v of legacyPhysical){const p=physicalProfile(v.model,v.color,.75);assert(p.partials.every(x=>x.ratio>0&&x.level>0));assert(p.partials.reduce((n,x)=>n+x.level,0)<1.3)}
 });
 test('acoustic velocity darkens harmonics independently of level; articulation zero disables it',()=>{
  for(const model of ['modal','string','air']){const soft=physicalProfile(model,1,.15),hard=physicalProfile(model,1,1);assert(soft.partials.at(-1).level/soft.partials[0].level<hard.partials.at(-1).level/hard.partials[0].level);assert.deepEqual(physicalProfile(model,1,.15,0).partials,hard.partials)}

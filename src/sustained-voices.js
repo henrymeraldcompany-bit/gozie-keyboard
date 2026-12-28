@@ -2,7 +2,7 @@
 // procedural periodic wavetables. No instrument recordings or proprietary coefficient sets.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
 const bump=(f,centre,width)=>1/(1+((f-centre)/width)**2);
-export const SUSTAINED_MODELS=['bowed','sax','drawbar'];
+export const SUSTAINED_MODELS=['bowed','sax','drawbar','windflute'];
 export const MAX_SUSTAINED_WAVES=96;
 export function sustainedProfile(model,note,velocity,articulation=1,color=1,sampleRate=44100,fundamental=440*2**((note-69)/12)){
  if(!SUSTAINED_MODELS.includes(model))return null;
@@ -25,6 +25,17 @@ export function sustainedProfile(model,note,velocity,articulation=1,color=1,samp
   main=base.map((q,i)=>{const h=i+1,f=h*fundamental,formant=1+.46*bump(f,750,370)+.60*bump(f,1800,900),bright=(.28+.72*hard)**(i*.46)*(1+c*.04*i);return limit(h)?q*(i?formant*bright:1):0});
   noise=(.035+.075*hard)*(.60+.40*a);noiseHz=1650+1500*hard;motion=.035;motionRate=4.8;
   brightnessStart=Math.max(fundamental*1.65,800+1550*hard);brightnessHold=Math.max(fundamental*2.2,2100+3500*hard);brightnessTime=.034+.02*(1-register);
+ }else if(model==='windflute'){
+  // A cylindrical air-column approximation. The fundamental dominates
+  // at soft breath pressure; stronger pressure excites upper harmonics.
+  // This is a generic original jet/bore timbre, not a named recording.
+  const breathy=c>=1.5,base=breathy?[1,.25,.15,.08,.05,.032,.018,.012,.008,.005,.003,.002]:[1,.22,.10,.055,.025,.016,.010,.006,.004,.002,.001,0];
+  main=base.map((q,i)=>{const h=i+1,f=h*fundamental,formant=1+.22*bump(f,1100,650)+.13*bump(f,2500,1000),bright=(.17+.83*hard)**(i*.67)*(1+c*.025*i);return limit(h)?q*(i?formant*bright:1)*(i%2?-1:1):0});
+  noise=(breathy?.095:.025)+(breathy?.100:.045)*hard;noiseHz=(breathy?1600:2100)+1300*hard+400*register;motion=breathy?.038:.019;motionRate=breathy?4.3:3.5;
+  // Opening breath gradually admits upper harmonics; sustain body never
+  // decays to silence while held. The shared ADSR/bend/glide applies.
+  brightnessStart=Math.max(fundamental*1.5,650+1150*hard);
+  brightnessHold=Math.max(fundamental*2.1,1900+3300*hard);brightnessTime=.045+.025*(1-register);
  }else{
   // General drawbar ratios, not the registrations of a named organ.
   // A secondary oscillator at f/2 carries only the sub-octave and

@@ -1,6 +1,6 @@
 // Ordered stage setlists are lightweight references, never copied setup data.
 // Missing stable IDs deliberately remain unresolved until explicitly relinked.
-import {stableRegistrationId,registrationId,resolveRegistrationReference} from './registration-memory.js?v=52';
+import {stableRegistrationId,registrationId,resolveRegistrationReference} from './registration-memory.js?v=53';
 export const SETLIST_LIMIT=12,SETLIST_ENTRY_LIMIT=80,SETLIST_FILE_LIMIT=256000;
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),idOK=stableRegistrationId,clone=x=>JSON.parse(JSON.stringify(x));
 const require=(test,msg)=>{if(!test)throw Error(msg)};

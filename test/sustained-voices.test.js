@@ -21,3 +21,22 @@ test('classic patches preserve legacy envelope/model/program identities and orig
  assert.equal(resolvePatch(6).velocity,.25);assert.equal(resolvePatch(6,{velocity:.8}).velocity,.8);
  const old=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][Math.floor(p/8)],special={4:3,24:9,33:12};for(let p=0;p<128;p++)assert.equal(gmVoice(p),special[p]??old(p));
 });
+
+test('two original flute presets have independently shaped breath and pressure-dependent band-limited tone',()=>{
+ for(const color of [0,2]){
+  const soft=sustainedProfile('windflute',60,.25,1,color),hard=sustainedProfile('windflute',60,.85,1,color);
+  assert(energy(hard)>energy(soft)*2);assert(energy(soft)<.06);assert(energy(hard)<.16);assert(hard.noise>soft.noise);assert(hard.main[0]>Math.abs(hard.main[1])*3);
+  const a=sustainedPCM(soft.main),b=sustainedPCM(hard.main);assert(a.every(Number.isFinite)&&b.every(Number.isFinite));assert.notDeepEqual(a,b);
+  const coeff=(pcm,h)=>pcm.reduce((sum,x,i)=>sum+x*Math.sin(2*Math.PI*h*i/pcm.length),0)*2/pcm.length;
+  assert(Math.abs(coeff(a,1)-soft.main[0])<1e-6);assert(Math.abs(coeff(b,2)-hard.main[1])<1e-6);
+  assert(Math.abs(coeff(b,2)/coeff(b,1))>Math.abs(coeff(a,2)/coeff(a,1))*1.35);
+  for(const sr of [22050,44100,48000,96000]){const high=sustainedProfile('windflute',110,.85,1,color,sr),f=440*2**((110-69)/12);assert(high.main[0]>0);for(const [i,v] of high.main.entries())if(v)assert(f*(i+1)<sr*.33)}
+ }
+ const pure=sustainedProfile('windflute',60,.85,1,0),breathy=sustainedProfile('windflute',60,.85,1,2);assert(breathy.noise>pure.noise*2.5);assert.notDeepEqual(pure.main,breathy.main);assert.equal(pure.second.length,0);assert.equal(breathy.second.length,0);
+});
+test('new flute defaults retain exact previous playable patches at appended classic IDs and leave GM behavior unchanged',()=>{
+ for(const [id,classic,model,adsr,program] of [[20,55,'flute',[.04,.13,.8,.16],73],[42,56,'air',[.035,.2,.8,.18],0]]){
+  assert.equal(VOICES[id].model,'windflute');const p=resolvePatch(classic);assert.equal(p.model,model);assert.deepEqual([p.attack,p.decay,p.sustain,p.release],adsr);assert.equal(p.color,0);assert.equal(p.cutoff,18000);assert.equal(p.resonance,.707);assert.equal(p.velocity,1);assert.equal(p.vibrato,0);
+  assert.equal(voiceProgram(id),program);assert.equal(voiceProgram(classic),program);assert.equal(resolvePatch(id,p).model,model);assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Previous original flute',voice:id,patch:p}))[0].patch,resolvePatch(id,p));
+ }
+});
