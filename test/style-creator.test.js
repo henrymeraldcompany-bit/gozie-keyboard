@@ -9,8 +9,8 @@ function bar(style,key,custom={},variation=0,chord=C){
  const {section,variation:v,bar}=sectionTransport(key,variation);
  return Array.from({length:style.beats*4},(_,i)=>patternEvents(style,i,v,chord,section,custom,bar));
 }
-test('14 editable section bars and eight tracks map precisely onto actual transport',()=>{
- assert.equal(STYLE_SECTIONS.length,14);assert.equal(new Set(STYLE_SECTIONS.map(x=>x[0])).size,14);assert.equal(STYLE_TRACKS.length,8);
+test('18 editable section bars and eight tracks map precisely onto actual transport',()=>{
+ assert.equal(STYLE_SECTIONS.length,18);assert.equal(new Set(STYLE_SECTIONS.map(x=>x[0])).size,18);assert.equal(STYLE_TRACKS.length,8);
  for(const style of STYLES)for(const [key] of STYLE_SECTIONS)for(let v=0;v<4;v++){
   const t=sectionTransport(key,v);assert.equal(sectionKey(t.section,t.variation,t.bar),key);
   const grid=sectionGrid(style,key,v),events=bar(style,key,{},v);

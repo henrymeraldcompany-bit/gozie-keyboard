@@ -32,7 +32,7 @@ test('meter, migration, validation and portable/project exact multi-bar snapshot
  const shrunk=resizeUserStyle(user,3,STYLES);assert.equal(shrunk.custom.lengths.main2,4);assert.deepEqual(shrunk.custom.sections['main2@4'].bass,[]);
  for(const entry of [{lengths:{fill:2},base:{},sections:{}},{lengths:{main0:5},base:{},sections:{}},{lengths:{intro3:1},base:{},sections:{}},{base:{},sections:{'main0@2':{kick:[]}}},{lengths:{main0:2},base:{},sections:{'main0@3':{kick:[]}}}])assert.throws(()=>normalizeCustomStyles({0:entry},STYLES),/Invalid/);
  assert.throws(()=>clearStyleSection({},s,'main0@2'),/Invalid/);assert.throws(()=>resetStyleSection({},s,'intro3@3'),/Invalid/);
- const old=normalizeCustomStyles({0:{base:{kick:[2]},sections:{main0:{snare:[]},intro3b:{kick:[1]}}}},STYLES);assert.deepEqual(old,{0:{base:{kick:[2]},sections:{main0:{snare:[]},intro3b:{kick:[1]}}}});assert.equal(styleBarChoices(old[0]).length,14)
+ const old=normalizeCustomStyles({0:{base:{kick:[2]},sections:{main0:{snare:[]},intro3b:{kick:[1]}}}},STYLES);assert.deepEqual(old,{0:{base:{kick:[2]},sections:{main0:{snare:[]},intro3b:{kick:[1]}}}});assert.equal(styleBarChoices(old[0]).length,18)
 });
 test('additional bars retain chord-following on edited melodic tracks',()=>{
  let x=resizeStylePhrase({},s,'main0',2);x=toggleStyleStep(clearStyleSection(x,s,'main0@2'),s,'main0@2','chord',2);
