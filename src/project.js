@@ -1,22 +1,23 @@
-import {normalizeKeyboardFX} from './keyboard-effects.js?v=40';
-import {defaultSetlists,normalizeSetlists} from './setlists.js?v=40';
-import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=40';
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=40';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=40';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=40';
-import {normalizeLoopChord} from './chord-loop.js?v=40';
-import {normalizePads} from './pads.js?v=40';
-import {normalizeDrumSetup} from './drums.js?v=40';
-import {normalizeCustomStyles} from './style-creator.js?v=40';
-import {normalizeMidiPrefs} from './midi-routing.js?v=40';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=40';
-import {normalizeVocalPrefs} from './vocal.js?v=40';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=40';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=40';
-import {normalizeDeckPrefs} from './audio-decks.js?v=40';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=40';
-import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=40';
-import {resolveExpression} from './performance-expression.js?v=40';
+import {normalizeMultisample,normalizeMultisampleBank} from './multisample.js?v=41';
+import {normalizeKeyboardFX} from './keyboard-effects.js?v=41';
+import {defaultSetlists,normalizeSetlists} from './setlists.js?v=41';
+import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=41';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=41';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=41';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=41';
+import {normalizeLoopChord} from './chord-loop.js?v=41';
+import {normalizePads} from './pads.js?v=41';
+import {normalizeDrumSetup} from './drums.js?v=41';
+import {normalizeCustomStyles} from './style-creator.js?v=41';
+import {normalizeMidiPrefs} from './midi-routing.js?v=41';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=41';
+import {normalizeVocalPrefs} from './vocal.js?v=41';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=41';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=41';
+import {normalizeDeckPrefs} from './audio-decks.js?v=41';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=41';
+import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=41';
+import {resolveExpression} from './performance-expression.js?v=41';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -24,9 +25,9 @@ const name=(v,max)=>{require(typeof v==='string'&&v.trim().length>0&&v.length<=m
 const copy=x=>JSON.parse(JSON.stringify(x));
 function chords(x){return arr(x,32,'chord sequence').map(c=>{require(object(c)&&int(c.root,0,11)&&own(CHORD_TYPES,c.type)&&int(c.bass??c.root,0,11),'chord');return normalizeLoopChord(c)})}
 function setup(x,priorBank=[],priorPads,priorDrums,priorCustom={},priorMidi,priorVocal,priorScaleBank=[],priorDeckPrefs,priorOTS={}){
- require(object(x),'settings');const d=defaultState();
+ require(object(x),'settings');const d=defaultState();delete d.multisampleBank;
  require(Array.isArray(x.parts)&&x.parts.length===10,'parts');
- d.parts=x.parts.map((p,i)=>{require(object(p)&&int(p.voice,0,VOICES.length-1)&&num(p.volume,0,1)&&num(p.pan,-1,1),'part');const out={...d.parts[i],voice:p.voice,volume:p.volume,pan:p.pan};for(const k of ['enabled','muted','solo'])if(own(p,k)){require(typeof p[k]==='boolean',k);out[k]=p[k]}if(own(p,'octave')){require(int(p.octave,-4,4),'octave');out.octave=p.octave}if(p.patch)out.patch=resolvePatch(p.voice,p.patch);if(p.patchName)out.patchName=name(p.patchName,48);if(p.mix)out.mix=resolveMix(p.mix);if(own(p,'compressor'))out.compressor=resolveCompressor(p.compressor);if(own(p,'expression'))out.expression=resolveExpression(p.expression);if(own(p,'sample')){require(i!==4&&i!==9,'sample part');out.sample=normalizeSampleMapping(p.sample)}return out});
+ d.parts=x.parts.map((p,i)=>{require(object(p)&&int(p.voice,0,VOICES.length-1)&&num(p.volume,0,1)&&num(p.pan,-1,1),'part');const out={...d.parts[i],voice:p.voice,volume:p.volume,pan:p.pan};for(const k of ['enabled','muted','solo'])if(own(p,k)){require(typeof p[k]==='boolean',k);out[k]=p[k]}if(own(p,'octave')){require(int(p.octave,-4,4),'octave');out.octave=p.octave}if(p.patch)out.patch=resolvePatch(p.voice,p.patch);if(p.patchName)out.patchName=name(p.patchName,48);if(p.mix)out.mix=resolveMix(p.mix);if(own(p,'compressor'))out.compressor=resolveCompressor(p.compressor);if(own(p,'expression'))out.expression=resolveExpression(p.expression);if(own(p,'sample')){require(i!==4&&i!==9&&!own(p,'multisample'),'sample part');out.sample=normalizeSampleMapping(p.sample)}if(own(p,'multisample')){require(i!==4&&i!==9,'multisample part');out.multisample=normalizeMultisample(p.multisample)}return out});
  const bounds={style:[0,STYLES.length-1],tempo:[20,300],variation:[0,3],master:[0,1],reverb:[0,1],delay:[0,1],transpose:[-12,12],octave:[-3,3],tune:[415,467],split:[0,127],dynamics:[0,1]};
  for(const [k,[lo,hi]] of Object.entries(bounds))if(own(x,k)){require(num(x[k],lo,hi)&&(!['style','variation','transpose','octave','split'].includes(k)||Number.isInteger(x[k])),k);d[k]=x[k]}
  for(const k of ['splitEnabled','acmp','sustain','harmony','arpeggio','mono','metro','autoFill'])if(own(x,k)){require(typeof x[k]==='boolean',k);d[k]=x[k]}
@@ -51,7 +52,7 @@ export function validateProject(raw,existing=emptyProject()){
   const legacy=arr(raw.registrations,10,'registrations').map(x=>x==null?null:setup(x));
   registrationMemory=migrateLegacyRegistrations(legacy,raw.version===1?priorMemory:defaultRegistrationMemory());
  }else {require(raw.version===1,'registrations');registrationMemory=copy(priorMemory)}
- const settings=setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs,current.settings.vocalPrefs,current.settings.scaleBank,current.settings.deckPrefs,current.settings.otsOverrides);settings.sampleBank=normalizeSampleBank(own(raw.settings,'sampleBank')?raw.settings.sampleBank:raw.version===1?(current.settings.sampleBank||[]):[]);
+ const settings=setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs,current.settings.vocalPrefs,current.settings.scaleBank,current.settings.deckPrefs,current.settings.otsOverrides);settings.sampleBank=normalizeSampleBank(own(raw.settings,'sampleBank')?raw.settings.sampleBank:raw.version===1?(current.settings.sampleBank||[]):[]);settings.multisampleBank=normalizeMultisampleBank(own(raw.settings,'multisampleBank')?raw.settings.multisampleBank:raw.version===1?(current.settings.multisampleBank||[]):[]);
  return {version:2,settings,registrationMemory,registrations:legacyRegistrations(registrationMemory),setlists:normalizeSetlists(own(raw,'setlists')?raw.setlists:raw.version===1?(current.setlists||defaultSetlists()):defaultSetlists()),userStyles:normalizeUserStyles(own(raw,'userStyles')?raw.userStyles:raw.version===1?(current.userStyles||[]):[],STYLES),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
 }
 const JOURNAL='gozie-workspace-v2',DB='gozie-keyboard-projects',KEY='workspace';

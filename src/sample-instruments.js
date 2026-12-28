@@ -1,3 +1,4 @@
+import {sampleFingerprint} from './sample-fingerprint.js?v=41';
 // Locally provided, bounded mono PCM16 instrument assets. No URLs or audio
 // fetching; all imported data is explicit user-provided WAV or GOZIE asset JSON.
 export const SAMPLE_LIMIT=8,MAX_SAMPLE_SECONDS=5,MAX_SAMPLE_PCM=1024*1024,MAX_SAMPLE_FILE=1024*1024+4096;
@@ -7,7 +8,7 @@ const require=(condition,message='Invalid sample instrument')=>{if(!condition)th
 export function defaultSampleMapping(id,root=60){require(idOK(id)&&int(root,0,127));return {id,root,low:Math.max(0,root-36),high:Math.min(127,root+36),attack:.006,decay:.1,sustain:1,release:.12,velocity:1,level:1,loop:false}}
 export function normalizeSampleMapping(x){require(object(x)&&idOK(x.id)&&int(x.root,0,127)&&int(x.low,0,127)&&int(x.high,0,127)&&x.low<=x.root&&x.root<=x.high&&x.root-x.low<=48&&x.high-x.root<=48&&typeof x.loop==='boolean','Invalid sample key mapping');const out={id:x.id,root:x.root,low:x.low,high:x.high};for(const [key,[lo,hi]] of Object.entries(SAMPLE_PARAMS)){require(num(x[key],lo,hi),'Invalid sample '+key);out[key]=x[key]}return {...out,loop:x.loop}}
 export const sampleFor=(mapping,bank=[])=>mapping&&bank.find(x=>x.id===mapping.id)||null;
-export const sampleLabel=(part,bank,fallback='Factory voice')=>part?.sample?(sampleFor(part.sample,bank)?.name??('Missing sample · '+fallback)):fallback;
+export function sampleLabel(part,bank,fallback='Factory voice'){if(part?.multisample){const invalid=part.multisample.zones.filter(z=>{const a=sampleFor(z.sample,bank);return !a||sampleFingerprint(a)!==z.fingerprint}).length;return 'Multi · '+part.multisample.name+(invalid?' · '+invalid+' unavailable zone(s)':'')}return part?.sample?(sampleFor(part.sample,bank)?.name??('Missing sample · '+fallback)):fallback}
 export const samplePitchRate=(freq,root)=>freq/(440*2**((root-69)/12));
 export function encodeSamplePCM(bytes){let s='';for(let at=0;at<bytes.length;at+=8192)s+=String.fromCharCode(...bytes.subarray(at,at+8192));return btoa(s)}
 export function decodeSamplePCM(pcm,expected){require(typeof pcm==='string'&&pcm.length===4*Math.ceil(expected/3)&&/^[A-Za-z0-9+/]*={0,2}$/.test(pcm),'Invalid sample PCM');let s;try{s=atob(pcm)}catch{throw Error('Invalid sample PCM')}require(s.length===expected,'Invalid sample PCM length');const bytes=Uint8Array.from(s,c=>c.charCodeAt(0));require(encodeSamplePCM(bytes)===pcm,'Noncanonical sample PCM');return bytes}

@@ -1,4 +1,4 @@
-import {scoreWindow,meterBar,activeScoreCues,CUE_TYPES,MAX_CUE_TEXT,SCORE_MAX_TICK} from './score.js?v=40';
+import {scoreWindow,meterBar,activeScoreCues,CUE_TYPES,MAX_CUE_TEXT,SCORE_MAX_TICK} from './score.js?v=41';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(rows,value)=>rows.map(([id,label])=>'<option value="'+esc(id)+'" '+(String(id)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id)=>'<button data-seq="'+id+'">'+text+'</button>';

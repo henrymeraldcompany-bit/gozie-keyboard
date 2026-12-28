@@ -1,8 +1,9 @@
-import {normalizeSampleMapping} from './sample-instruments.js?v=40';
+import {normalizeMultisample} from './multisample.js?v=41';
+import {normalizeSampleMapping} from './sample-instruments.js?v=41';
 // One Touch Settings select original factory voice palettes. Each slot is an
 // independent snapshot of the three right-hand voice parts, not the style rhythm.
-import {VOICES,defaultParts,STYLES} from './music.js?v=40';
-import {resolvePatch,PATCH_PARAMS,MODELS,WAVES} from './voice-editor.js?v=40';
+import {VOICES,defaultParts,STYLES} from './music.js?v=41';
+import {resolvePatch,PATCH_PARAMS,MODELS,WAVES} from './voice-editor.js?v=41';
 const clone=x=>JSON.parse(JSON.stringify(x)),int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b,num=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
 const PALETTES=[
  [0,9,22,6],[0,37,19,43],[0,3,24,26],[3,21,40,13],[6,41,19,17],[15,0,42,24],
@@ -22,7 +23,7 @@ export function normalizeOTSSlot(raw){
   if(!p||!int(p.voice,0,VOICES.length-1)||typeof p.enabled!=='boolean'||!num(p.volume,0,1)||!int(p.octave,-4,4))throw Error('Invalid OTS voice part');
   const out={voice:p.voice,enabled:p.enabled,volume:p.volume,octave:p.octave};
   if(p.patch){if(typeof p.patch!=='object'||Array.isArray(p.patch))throw Error('Invalid OTS patch');for(const [k,[lo,hi]] of Object.entries(PATCH_PARAMS))if(Object.hasOwn(p.patch,k)&&!num(p.patch[k],lo,hi))throw Error('Invalid OTS patch parameter');if(p.patch.model!==undefined&&!MODELS.includes(p.patch.model)||p.patch.wave!==undefined&&!WAVES.includes(p.patch.wave)||p.patch.wave2!==undefined&&!WAVES.includes(p.patch.wave2))throw Error('Invalid OTS patch model');out.patch=resolvePatch(p.voice,p.patch)}
-  if(Object.hasOwn(p,'sample'))out.sample=normalizeSampleMapping(p.sample);if(p.patchName){if(typeof p.patchName!=='string'||p.patchName.length>48)throw Error('Invalid OTS patch name');out.patchName=p.patchName}return out
+  if(Object.hasOwn(p,'sample')){if(Object.hasOwn(p,'multisample'))throw Error('Conflicting OTS sample modes');out.sample=normalizeSampleMapping(p.sample)}if(Object.hasOwn(p,'multisample'))out.multisample=normalizeMultisample(p.multisample);if(p.patchName){if(typeof p.patchName!=='string'||p.patchName.length>48)throw Error('Invalid OTS patch name');out.patchName=p.patchName}return out
  })};
 }
 export function normalizeOTSBank(raw){if(!Array.isArray(raw)||raw.length!==4)throw Error('Invalid OTS bank');return raw.map(x=>x==null?null:normalizeOTSSlot(x))}
@@ -32,7 +33,7 @@ export function resolvedOTS(state){
  const id=state.userStyle?.sourceFactory??state.style,bank=state.userStyle?state.userStyle.ots:state.otsSnapshot?.factory===id?state.otsSnapshot.slots:state.otsOverrides?.[id];return Array.from({length:4},(_,i)=>clone(bank?.[i]??factoryOTS(id,i)))
 }
 export function captureOTS(state,name){return normalizeOTSSlot({name,parts:state.parts.slice(0,3).map(p=>({...p,octave:p.octave??0}))})}
-export function applyOTS(state,index){const slot=resolvedOTS(state)[index];if(!slot)throw Error('Invalid OTS index');const parts=state.parts.map((p,i)=>{if(i>=3)return p;const next={...p,...slot.parts[i]};if(!slot.parts[i].patch)delete next.patch;if(!slot.parts[i].patchName)delete next.patchName;if(!slot.parts[i].sample)delete next.sample;return next});return {...state,parts}}
+export function applyOTS(state,index){const slot=resolvedOTS(state)[index];if(!slot)throw Error('Invalid OTS index');const parts=state.parts.map((p,i)=>{if(i>=3)return p;const next={...p,...slot.parts[i]};if(!slot.parts[i].patch)delete next.patch;if(!slot.parts[i].patchName)delete next.patchName;if(!slot.parts[i].sample)delete next.sample;if(!slot.parts[i].multisample)delete next.multisample;return next});return {...state,parts}}
 export function saveOTS(state,index,slot){if(!int(index,0,3))throw Error('Invalid OTS index');const value=slot==null?null:normalizeOTSSlot(slot),id=state.userStyle?.sourceFactory??state.style;
  if(state.userStyle){const ots=resolvedOTS(state);ots[index]=value??factoryOTS(id,index);return {...state,userStyle:{...state.userStyle,ots}}}
  const slots=clone(state.otsOverrides?.[id]??Array(4).fill(null));slots[index]=value;const snapshot=state.otsSnapshot?.factory===id?resolvedOTS(state):null;if(snapshot)snapshot[index]=value??factoryOTS(id,index);return {...state,otsOverrides:{...state.otsOverrides,[id]:slots},otsSnapshot:snapshot?{factory:id,slots:snapshot}:null}

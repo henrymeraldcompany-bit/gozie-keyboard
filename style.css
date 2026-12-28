@@ -153,3 +153,5 @@ body.stage-mode #stage{background:#17483f;color:#a2fff0}
 .vocal-fx-editor{margin:8px 0;min-width:0}.vocal-fx-editor .row{flex-wrap:wrap;align-items:center}.vocal-fx-editor select{max-width:100%;min-width:0}
 
 #micStopBadge{flex:0 0 auto;min-height:20px;padding:2px 5px;font-size:9px}@media (max-width:600px) and (orientation:portrait),(orientation:landscape) and (max-height:600px) and (min-width:600px){#micStopBadge{font-size:7px;padding:2px 3px;min-height:20px}}
+
+.multi-lab{min-width:0}.multi-lab .row{flex-wrap:wrap;align-items:center}.multi-lab select,.multi-lab input{max-width:100%;min-width:0}.multi-lab input[type=number]{width:75px}.multi-params{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}.multi-params label{min-width:0;display:flex;flex-direction:column;gap:3px}
