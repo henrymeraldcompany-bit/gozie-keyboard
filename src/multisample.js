@@ -1,7 +1,7 @@
 // Named zone definitions contain only local immutable asset references and
 // mapping preferences; no PCM duplication. One eligible zone sounds per note.
-import {normalizeSampleMapping} from './sample-instruments.js?v=53';
-import {sampleFingerprint} from './sample-fingerprint.js?v=53';
+import {normalizeSampleMapping} from './sample-instruments.js?v=54';
+import {sampleFingerprint} from './sample-fingerprint.js?v=54';
 export const MULTISAMPLE_LIMIT=16,MULTISAMPLE_ZONE_LIMIT=16,MULTISAMPLE_FILE_LIMIT=100000;
 const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x),int=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b,require=(ok,message='Invalid multisample instrument')=>{if(!ok)throw Error(message)},clone=x=>JSON.parse(JSON.stringify(x));
 export const multiId=prefix=>prefix+'_'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
