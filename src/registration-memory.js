@@ -100,7 +100,7 @@ const fields={
  style:['style','userStyle','tempo','variation','dynamics','custom','otsLink','otsSnapshot','autoFill'],
  mixer:['master','reverb','delay','deckPrefs','masterFX'],
  accompaniment:['acmp','metro','loop','pads'],
- keyboard:['transpose','octave','tune','scale','split','splitEnabled','fingering','sustain','harmony','arpeggio','mono'],
+ keyboard:['transpose','octave','tune','scale','split','splitEnabled','fingering','sustain','harmony','arpeggio','keyboardFX','mono'],
  midi:['midiPrefs'],
  vocal:['vocalPrefs'],
 };

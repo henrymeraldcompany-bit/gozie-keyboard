@@ -1,10 +1,12 @@
 // Local note-onset lesson: exact source ticks, no generated notes or timer grading.
-export function practiceSteps(song,channel){
+export function practiceSteps(song,channel,bounds=null){
  if(!Number.isInteger(channel)||channel<0||channel>15)return [];
+ if(bounds&&(!Number.isInteger(bounds.start)||!Number.isInteger(bounds.end)||bounds.start<0||bounds.end<=bounds.start))return [];
  const groups=new Map();
- for(const e of song.events||[])if(e.channel===channel&&Number.isInteger(e.tick)&&Number.isInteger(e.note)&&e.note>=0&&e.note<=127){if(!groups.has(e.tick))groups.set(e.tick,new Set());groups.get(e.tick).add(e.note)}
+ for(const e of song.events||[])if(e.channel===channel&&(!bounds||e.tick>=bounds.start&&e.tick<bounds.end)&&Number.isInteger(e.tick)&&Number.isInteger(e.note)&&e.note>=0&&e.note<=127){if(!groups.has(e.tick))groups.set(e.tick,new Set());groups.get(e.tick).add(e.note)}
  return [...groups].sort((a,b)=>a[0]-b[0]).map(([tick,notes])=>({tick,notes:[...notes].sort((a,b)=>a-b)}))
 }
+export function practicePlan(song,channel,bounds=null){const steps=practiceSteps(song,channel,bounds),outside=[...new Set(steps.flatMap(x=>x.notes).filter(n=>n<21||n>108))].sort((a,b)=>a-b);return {steps,outside,bounds:bounds?{start:bounds.start,end:bounds.end}:null}}
 export class WaitPractice{
  constructor(steps){if(!steps.length)throw Error('Selected channel has no notes');this.steps=steps;this.index=0;this.held=new Map();this.fresh=new Set();this.errors=0}
  get complete(){return this.index>=this.steps.length}

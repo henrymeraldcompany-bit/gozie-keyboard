@@ -1,20 +1,20 @@
-import {practiceSteps,WaitPractice} from './wait-practice.js?v=38';
-import {sampleLabel,sampleFor} from './sample-instruments.js?v=38';
-import {VOICES,noteName,clamp} from './music.js?v=38';
-import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=38';
-import {renderSequenceWAV} from './wav.js?v=38';
-import {DRUM_KITS,drumName} from './drums.js?v=38';
-import {meterBar,normalizeCues,scoreChannel,songMarkers,markerPosition,markerSection,activeScoreCues} from './score.js?v=38';
-import {renderScorePanel,updateScorePanel} from './score-ui.js?v=38';
-import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=38';
+import {practiceSteps,practicePlan,WaitPractice} from './wait-practice.js?v=39';
+import {sampleLabel,sampleFor} from './sample-instruments.js?v=39';
+import {VOICES,noteName,clamp} from './music.js?v=39';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=39';
+import {renderSequenceWAV} from './wav.js?v=39';
+import {DRUM_KITS,drumName} from './drums.js?v=39';
+import {meterBar,normalizeCues,scoreChannel,songMarkers,markerPosition,markerSection,activeScoreCues} from './score.js?v=39';
+import {renderScorePanel,updateScorePanel} from './score-ui.js?v=39';
+import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=39';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';
 export function createSequencer({synth,midiOut,midiWhen,getState,enableAudio,notify,redraw,download,initial,onChange,preparePractice=()=>true,onPracticeChange=()=>{},fitPractice=()=>false}){
- let song=newSong(),library=[],channel=0,cueSelected=-1,cursor=0,bar=0,pitch=60,length=PPQ/4,velocity=90,armed=false,selected=null,playing=false,loading=false,exporting=false,generation=0,timer=null,startedAudio=0,startedSong=0,timeline=tempoTimeline(song.tempos),events=[],eventIndex=0,nextId=1,element=null,markerSelected=null,markerLoop=null,markerCache=null,practice=null;
+ let song=newSong(),library=[],channel=0,cueSelected=-1,cursor=0,bar=0,pitch=60,length=PPQ/4,velocity=90,armed=false,selected=null,playing=false,loading=false,exporting=false,generation=0,timer=null,startedAudio=0,startedSong=0,timeline=tempoTimeline(song.tempos),events=[],eventIndex=0,nextId=1,element=null,markerSelected=null,markerLoop=null,markerCache=null,practice=null,practiceScope='song',practiceLesson=null;
  if(initial){song=sanitizeSong(initial.song);library=initial.library.map(sanitizeSong);nextId=song.events.length+1;channel=song.scoreChannel;timeline=tempoTimeline(song.tempos)}
  function snapshot(){return {song,library}}
- function restore(value){cancelPractice(false);pause();markerSelected=null;markerLoop=null;song=sanitizeSong(value.song);library=value.library.map(sanitizeSong);nextId=song.events.length+1;cursor=0;bar=0;channel=song.scoreChannel;cueSelected=-1;armed=false;selected=null;timeline=tempoTimeline(song.tempos);refresh()}
+ function restore(value){cancelPractice(false);pause();practiceScope='song';markerSelected=null;markerLoop=null;song=sanitizeSong(value.song);library=value.library.map(sanitizeSong);nextId=song.events.length+1;cursor=0;bar=0;channel=song.scoreChannel;cueSelected=-1;armed=false;selected=null;timeline=tempoTimeline(song.tempos);refresh()}
  function persist(){onChange?.()}
  const root=()=>element?.isConnected?element:null;
  function refresh(){redraw()}
@@ -42,15 +42,16 @@ export function createSequencer({synth,midiOut,midiWhen,getState,enableAudio,not
   const fit=r.querySelector('[data-seq="practiceFit"]');if(fit)fit.disabled=p.complete||p.expected.some(n=>n<21||n>108)
  }
  function practiceUpdate(){onPracticeChange(practiceSnapshot());updatePracticePanel()}
- function cancelPractice(redrawNow=true){if(!practice)return;practice=null;onPracticeChange(null);if(redrawNow)refresh()}
- function beginPractice(){const steps=practiceSteps(song,channel);if(!steps.length)return notify('Choose a channel containing MIDI notes');if(!preparePractice())return;pause();markerLoop=null;armed=false;practice=new WaitPractice(steps);refresh();practiceUpdate()}
+ function cancelPractice(redrawNow=true){if(!practice)return;practice=null;practiceLesson=null;onPracticeChange(null);if(redrawNow)refresh()}
+ function selectedLesson(){const bounds=practiceScope==='marker'?markerBounds():null;if(practiceScope==='marker'&&!bounds)return {steps:[],outside:[],bounds:null,scope:'marker',label:'Select a marker destination first'};const plan=practicePlan(song,channel,bounds);return {...plan,scope:practiceScope,label:bounds?'Marker section · ticks '+bounds.start+'–'+bounds.end+' (end excluded)':'Whole selected channel'}}
+ function beginPractice(){const lesson=practiceLesson??selectedLesson();if(!lesson.steps.length)return notify(lesson.scope==='marker'?'Selected marker section has no note onsets':'Choose a channel containing MIDI notes');if(!preparePractice())return;pause();markerLoop=null;armed=false;practiceLesson=lesson;practice=new WaitPractice(lesson.steps);refresh();practiceUpdate()}
  function practicePress(n,id){if(!practice)return false;practice.press(id,n);practiceUpdate();return true}
  function practiceRelease(id){if(practice){practice.release(id);practiceUpdate()}}
  function clearPracticeHeld(){if(practice){practice.clearHeld();practiceUpdate()}}
  function renderPracticePanel(){
   const p=practiceSnapshot(),channels=song.tracks.map((t,i)=>[i,'Ch '+(i+1)+' · '+t.name+' · '+song.events.filter(e=>e.channel===i).length+' notes']);
-  if(!p)return '<div class="card practice-panel"><small>GUIDED PRACTICE · WAIT FOR NOTES</small><div class="row"><label>Lesson channel <select id="seqPracticeChannel">'+opts(channels,channel)+'</select></label>'+button('Start wait-for-notes','practiceStart',false,practiceSteps(song,channel).length?'':'disabled')+'</div><p>Practice the selected user MIDI channel at your pace. Exact simultaneous note onsets become chord targets. No automatic notes, rhythm grades or song edits.</p></div>';
-  return '<div class="card practice-panel active-practice"><small>GUIDED PRACTICE · CHANNEL '+(channel+1)+'</small><h2 id="practiceTarget">'+esc(p.complete?'Complete':p.expected.map(noteName).join(' + '))+'</h2><p id="practicePosition" class="chip"></p><div id="practiceProgress" class="statusline"></div><progress id="practiceMeter" max="'+p.total+'" value="'+p.index+'"></progress><p id="practiceMatched" class="chip"></p><p id="practiceFeedback" role="status"></p><div class="row">'+button('Show expected keys','practiceFit',false,p.complete?'disabled':'')+button('Restart','practiceStart')+button('Stop practice','practiceStop')+'</div><p>Gold outlines identify targets; green marks freshly matched pitches; red marks other held pitches. Release before repeating a note. Outside A0–C8 targets require external MIDI; connect it in Settings before practice. Input is matched by key/MIDI pitch before performance transpose; current local voices remain playable. Durations and rhythm are not graded.</p></div>';
+  if(!p){const lesson=selectedLesson();return '<div class="card practice-panel"><small>GUIDED PRACTICE · WAIT FOR NOTES</small><div class="row"><label>Lesson channel <select id="seqPracticeChannel">'+opts(channels,channel)+'</select></label><label>Lesson scope <select id="seqPracticeScope">'+opts([['song','Whole channel'],['marker','Selected marker section']],practiceScope)+'</select></label>'+button('Start wait-for-notes','practiceStart',false,lesson.steps.length?'':'disabled')+'</div><p id="practicePreflight">'+esc(lesson.label)+' · '+lesson.steps.length+' onset groups'+(lesson.outside.length?' · Outside piano: '+esc(lesson.outside.map(noteName).join(', '))+' (requires external MIDI; no targets skipped)':'')+'</p><p>Choose the marker destination below for section practice. Exact simultaneous source note onsets become chord targets; notes starting before or at the end of a selected section are not included. No automatic notes, rhythm grades or song edits.</p></div>'}
+  return '<div class="card practice-panel active-practice"><small>GUIDED PRACTICE · CHANNEL '+(channel+1)+'</small><p id="practiceLessonScope">'+esc(practiceLesson?.label||'Whole selected channel')+'</p><h2 id="practiceTarget">'+esc(p.complete?'Complete':p.expected.map(noteName).join(' + '))+'</h2><p id="practicePosition" class="chip"></p><div id="practiceProgress" class="statusline"></div><progress id="practiceMeter" max="'+p.total+'" value="'+p.index+'"></progress><p id="practiceMatched" class="chip"></p><p id="practiceFeedback" role="status"></p><div class="row">'+button('Show expected keys','practiceFit',false,p.complete?'disabled':'')+button('Restart','practiceStart')+button('Stop practice','practiceStop')+'</div><p>Gold outlines identify targets; green marks freshly matched pitches; red marks other held pitches. Release before repeating a note. Outside A0–C8 targets require external MIDI; connect it in Settings before practice. Input is matched by key/MIDI pitch before performance transpose; current local voices remain playable. Durations and rhythm are not graded.</p></div>';
  }
  function status(){const r=root();if(!r)return;if(practice){updatePracticePanel();return}const tick=currentTick(),a=r.querySelector('#seqStatus'),p=r.querySelector('#seqPosition'),seek=r.querySelector('#seqSeek'),isScore=song.scoreMode==='score';if(a)a.textContent=(playing?'Playing':loading?'Preparing':'Ready')+' · '+song.events.length+' notes';if(p){const b=isScore?meterBar(song.meters,tick):{number:Math.floor(tick/(PPQ*4))+1,beat:Math.floor(tick/PPQ)%4+1};p.textContent='BAR '+b.number+' · BEAT '+b.beat}updateMarkerStatus(r,tick);if(seek&&document.activeElement!==seek)seek.value=Math.round(tick/PPQ*4)/4;if(isScore){const tempo=timeline.reduce((last,x)=>x.tick<=tick?x:last,timeline[0]);updateScorePanel(r,song,channel,tick,tempo,labelNote)}} 
  function groupState(){return {...getState(),parts:[...getState().parts,...song.tracks]}}
@@ -89,7 +90,7 @@ export function createSequencer({synth,midiOut,midiWhen,getState,enableAudio,not
  function pause(){if(playing)cursor=currentTick();generation++;loading=false;playing=false;clearInterval(timer);timer=null;synth.stopGroup('sequencer');midiOut?.stopGroup('sequencer');status()}
  function stop(){cancelPractice(false);pause();markerLoop=null;cursor=0;status();refresh()}
  function edit(){cancelPractice(false);if(playing||loading)pause();markerLoop=null}
- function replace(s){edit();markerSelected=null;song=sanitizeSong(s);nextId=song.events.length+1;cursor=0;bar=0;channel=song.scoreChannel;cueSelected=-1;selected=null;timeline=tempoTimeline(song.tempos);persist();refresh()}
+ function replace(s){edit();practiceScope='song';markerSelected=null;song=sanitizeSong(s);nextId=song.events.length+1;cursor=0;bar=0;channel=song.scoreChannel;cueSelected=-1;selected=null;timeline=tempoTimeline(song.tempos);persist();refresh()}
  function addAt(t,n=pitch,vel=velocity,d=length){if(song.events.length>=MAX_NOTES){notify('Song is at the note limit');return false}edit();const tick=clamp(Math.round(t),0,MAX_TICK-1);song.events.push({id:nextId++,tick,length:clamp(Math.round(d),1,MAX_TICK-tick),note:clamp(Math.round(n),0,127),velocity:clamp(Math.round(vel),1,127),channel,program:song.tracks[channel].program});return true}
  function stepRecord(n,v){if(!armed)return;const t=cursor;if(addAt(t,n,Math.round(v*127),length)){cursor=Math.min(MAX_TICK, t+length);bar=Math.floor(cursor/(PPQ*4));pitch=n;persist();refresh()}}
  function loadRecording(recording){try{replace(fromQuickRecording(recording));notify('Recording opened in sequencer')}catch{notify('Recording could not be opened')}}
@@ -152,6 +153,7 @@ export function createSequencer({synth,midiOut,midiWhen,getState,enableAudio,not
  function changeChannel(value){const next=scoreChannel(value);if(next===channel)return;const was=playing&&!!markerLoop;if(markerLoop){pause();markerLoop=null}channel=next;markerSelected=null;song.scoreChannel=channel;selected=null;if(was)void play()}
  async function handleChange(e){
   const t=e.target;if(!t.id.startsWith('seq'))return;e.stopPropagation();
+  if(t.id==='seqPracticeScope'){practiceScope=t.value==='marker'?'marker':'song';refresh();return}
   if(t.id==='seqPracticeChannel'){changeChannel(Number(t.value));persist();refresh();return}
   if(t.id==='seqScoreChannel'){changeChannel(Number(t.value));persist();refresh();return}
   if(t.id==='seqMarkerSelect'){markerSelected=t.value===''?null:Number(t.value);refresh();return}

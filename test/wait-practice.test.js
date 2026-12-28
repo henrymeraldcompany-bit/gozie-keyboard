@@ -13,3 +13,8 @@ test('out of-order releases, duplicate key-down, cancellation and fit range',()=
  const p=new WaitPractice([{tick:0,notes:[60,64]},{tick:120,notes:[64]}]);p.press('a',60);assert(!p.press('a',60));p.release('a');p.press('b',64);assert.equal(p.index,0);p.clearHeld();assert.deepEqual(p.snapshot().pressed,[]);p.press('a',60);assert(p.press('b',64));p.clearHeld();assert.equal(p.index,1);assert(p.press('b',64));assert(p.complete);
  assert.deepEqual(fitPracticeRange([24,96],48,36),{count:76,start:24});assert.deepEqual(fitPracticeRange([21,108],48,24),{count:88,start:21});assert.deepEqual(fitPracticeRange([60,64,67],48,24),{count:24,start:48});assert.equal(fitPracticeRange([110],48,24),null);assert.equal(fitPracticeRange([],48,24),null);
 });
+
+test('marker section uses exact inclusive start/exclusive end, outside-piano targets remain mandatory',async()=>{
+ const {practicePlan}=await import('../src/wait-practice.js');const song={events:[{tick:479,note:60,length:1000,channel:2},{tick:480,note:110,channel:2},{tick:480,note:64,channel:2},{tick:950,note:67,channel:2},{tick:960,note:69,channel:2},{tick:500,note:70,channel:3}]};const before=JSON.stringify(song),plan=practicePlan(song,2,{start:480,end:960});assert.deepEqual(plan.steps,[{tick:480,notes:[64,110]},{tick:950,notes:[67]}]);assert.deepEqual(plan.outside,[110]);assert.deepEqual(plan.bounds,{start:480,end:960});assert.equal(practicePlan(song,2,{start:1000,end:1200}).steps.length,0);assert.deepEqual(practiceSteps(song,2,{start:960,end:480}),[]);assert.equal(JSON.stringify(song),before);
+ const p=new WaitPractice(plan.steps);p.press('a',64);assert.equal(p.index,0);p.press('b',110);assert.equal(p.index,1);p.release('a');p.release('b');p.press('c',67);assert(p.complete);
+});

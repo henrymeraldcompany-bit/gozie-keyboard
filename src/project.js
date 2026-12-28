@@ -1,21 +1,22 @@
-import {defaultSetlists,normalizeSetlists} from './setlists.js?v=38';
-import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=38';
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=38';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=38';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=38';
-import {normalizeLoopChord} from './chord-loop.js?v=38';
-import {normalizePads} from './pads.js?v=38';
-import {normalizeDrumSetup} from './drums.js?v=38';
-import {normalizeCustomStyles} from './style-creator.js?v=38';
-import {normalizeMidiPrefs} from './midi-routing.js?v=38';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=38';
-import {normalizeVocalPrefs} from './vocal.js?v=38';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=38';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=38';
-import {normalizeDeckPrefs} from './audio-decks.js?v=38';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=38';
-import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=38';
-import {resolveExpression} from './performance-expression.js?v=38';
+import {normalizeKeyboardFX} from './keyboard-effects.js?v=39';
+import {defaultSetlists,normalizeSetlists} from './setlists.js?v=39';
+import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=39';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=39';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=39';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=39';
+import {normalizeLoopChord} from './chord-loop.js?v=39';
+import {normalizePads} from './pads.js?v=39';
+import {normalizeDrumSetup} from './drums.js?v=39';
+import {normalizeCustomStyles} from './style-creator.js?v=39';
+import {normalizeMidiPrefs} from './midi-routing.js?v=39';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=39';
+import {normalizeVocalPrefs} from './vocal.js?v=39';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=39';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=39';
+import {normalizeDeckPrefs} from './audio-decks.js?v=39';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=39';
+import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=39';
+import {resolveExpression} from './performance-expression.js?v=39';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -34,7 +35,7 @@ function setup(x,priorBank=[],priorPads,priorDrums,priorCustom={},priorMidi,prio
  if(own(x,'userStyle')&&x.userStyle!==null){d.userStyle=validateUserStyle(x.userStyle,STYLES);d.style=d.userStyle.sourceFactory}
  d.custom=normalizeCustomStyles(own(x,'custom')?x.custom:priorCustom,STYLES);
  if(own(x,'patchBank')){require(Array.isArray(x.patchBank)&&x.patchBank.length<=32,'voice bank');const bank=normalizePatchBank(x.patchBank);require(bank.length===x.patchBank.length,'voice bank entry');d.patchBank=bank}else d.patchBank=copy(priorBank);
- d.pads=normalizePads(own(x,"pads")?x.pads:priorPads);d.drumKit=normalizeDrumSetup(own(x,"drumKit")?x.drumKit:priorDrums);d.midiPrefs=normalizeMidiPrefs(own(x,"midiPrefs")?x.midiPrefs:priorMidi);d.vocalPrefs=normalizeVocalPrefs(own(x,"vocalPrefs")?x.vocalPrefs:priorVocal);d.scale=normalizeScale(x.scale);d.scaleBank=normalizeScaleBank(own(x,'scaleBank')?x.scaleBank:priorScaleBank);d.deckPrefs=normalizeDeckPrefs(own(x,'deckPrefs')?x.deckPrefs:priorDeckPrefs);d.masterFX=resolveMasterFX(x.masterFX);d.otsOverrides=normalizeOTSOverrides(own(x,'otsOverrides')?x.otsOverrides:priorOTS);d.otsSnapshot=normalizeOTSSnapshot(x.otsSnapshot);if(d.otsSnapshot?.factory!==d.style)d.otsSnapshot=null;if(own(x,'otsLink')){require(typeof x.otsLink==='boolean','OTS link');d.otsLink=x.otsLink}return d;
+ d.keyboardFX=normalizeKeyboardFX(x.keyboardFX);d.pads=normalizePads(own(x,"pads")?x.pads:priorPads);d.drumKit=normalizeDrumSetup(own(x,"drumKit")?x.drumKit:priorDrums);d.midiPrefs=normalizeMidiPrefs(own(x,"midiPrefs")?x.midiPrefs:priorMidi);d.vocalPrefs=normalizeVocalPrefs(own(x,"vocalPrefs")?x.vocalPrefs:priorVocal);d.scale=normalizeScale(x.scale);d.scaleBank=normalizeScaleBank(own(x,'scaleBank')?x.scaleBank:priorScaleBank);d.deckPrefs=normalizeDeckPrefs(own(x,'deckPrefs')?x.deckPrefs:priorDeckPrefs);d.masterFX=resolveMasterFX(x.masterFX);d.otsOverrides=normalizeOTSOverrides(own(x,'otsOverrides')?x.otsOverrides:priorOTS);d.otsSnapshot=normalizeOTSSnapshot(x.otsSnapshot);if(d.otsSnapshot?.factory!==d.style)d.otsSnapshot=null;if(own(x,'otsLink')){require(typeof x.otsLink==='boolean','OTS link');d.otsLink=x.otsLink}return d;
 }
 function recordings(v){return arr(v,20,'recordings').map(s=>{require(object(s)&&num(s.tempo,20,300),'recording');return {name:name(s.name,100),tempo:s.tempo,events:arr(s.events,20000,'recorded notes').map(e=>{require(object(e)&&num(e.start,0,86400)&&num(e.duration,.001,86400)&&int(e.note,0,127)&&num(e.velocity,0,1)&&int(e.channel,0,15)&&int(e.part??e.channel,0,9),'recorded note');return {start:e.start,duration:e.duration,note:e.note,velocity:e.velocity,channel:e.channel,part:e.part??e.channel}})}})}
 function sequence(v){require(object(v),'sequencer');const strict=s=>{require(object(s)&&Array.isArray(s.tempos)&&s.tempos.every(t=>object(t)&&int(t.tick,0,MAX_TICK)&&int(t.us,100000,6000000)),'tempo map');return sanitizeSong(s)};return {song:strict(v.song),library:arr(v.library,8,'sequence library').map(strict)}}
