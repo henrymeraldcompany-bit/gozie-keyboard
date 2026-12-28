@@ -1,12 +1,12 @@
-import {VOICES,clamp} from './music.js?v=28';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=28';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=28';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=28';
-import {tunedFrequency} from './scale-tuning.js?v=28';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=28';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=28';
+import {VOICES,clamp} from './music.js?v=29';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=29';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=29';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=29';
+import {tunedFrequency} from './scale-tuning.js?v=29';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=29';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=29';
 export class Synth{
- constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.modulation=0;this.localPressure=0}
+ constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.modulation=0;this.localPressure=0}
  async init(state,offlineContext=null){
   if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC&&!offlineContext)throw Error('Web Audio unavailable');this.offline=!!offlineContext;this.ctx=offlineContext||new AC({latencyHint:'interactive'});const c=this.ctx;this.master=c.createGain();
    // Independent final mix routes let a mic enter the recorder without being
@@ -76,7 +76,7 @@ export class Synth{
  pitchBend(semitones){this.bend=100*clamp(semitones,-2,2);if(this.ctx)for(const o of this.all)for(const {node,cents} of o.pitches)node.detune.setTargetAtTime(cents+this.bend,this.ctx.currentTime,.02)}
  off(key){this.release(this.notes.get(key))}
  updateSong(tracks){if(!this.ctx)return;const t=this.ctx.currentTime,solo=tracks.some(p=>p.solo);tracks.forEach((p,i)=>{const a=this.parts[10+i];if(!a)return;a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)})}
- stopGroup(group){if(!this.ctx)return;const t=this.ctx.currentTime;for(const o of [...this.all]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);for(const n of o.nodes){try{n.stop(t+.025)}catch{}}}catch{}this.notes.delete(o.key);this.all.delete(o);setTimeout(()=>{try{this.cleanupNote(o)}catch{}},40)}for(const o of [...this.drums]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);o.source.stop(t+.02)}catch{}this.drums.delete(o)}}
+ stopGroup(group){if(!this.ctx)return;const t=this.ctx.currentTime;for(const o of [...this.all]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);for(const n of o.nodes){try{n.stop(t+.025)}catch{}}}catch{}this.notes.delete(o.key);this.all.delete(o);setTimeout(()=>{try{this.cleanupNote(o)}catch{}},40)}for(const o of [...this.drums]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);o.source.stop(t+.02)}catch{}this.drums.delete(o)}for(const x of [...this.clicks]){if(group&&group!=='arranger')continue;try{x.gain.gain.cancelScheduledValues(t);x.gain.gain.setValueAtTime(0,t);x.node.stop(t+.005)}catch{}this.clicks.delete(x)}}
  panic(){this.stopGroup()}
  drum(n,velocity,when,duration=.14,part=4,group='live'){
   if(!this.ctx||!this.parts[part])return;
@@ -95,5 +95,5 @@ export class Synth{
   const o={gain:g,source:src,group,note,part,when:t};this.drums.add(o);
   src.onended=()=>{this.drums.delete(o);try{src.disconnect();g.disconnect()}catch{}};src.start(t);
  }
- click(when,accent){if(!this.ctx)return;const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.value=accent?1100:780;g.gain.setValueAtTime(.12,when);g.gain.exponentialRampToValueAtTime(.0001,when+.06);o.connect(g).connect(this.parts[9].gain);o.start(when);o.stop(when+.07)}
+ click(when,accent){if(!this.ctx)return;const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.value=accent?1100:780;g.gain.setValueAtTime(.12,when);g.gain.exponentialRampToValueAtTime(.0001,when+.06);o.connect(g).connect(this.parts[9].gain);const x={gain:g,node:o};this.clicks.add(x);o.onended=()=>{this.clicks.delete(x);try{o.disconnect();g.disconnect()}catch{}};o.start(when);o.stop(when+.07)}
 }
