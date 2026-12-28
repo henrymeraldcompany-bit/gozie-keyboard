@@ -1,9 +1,10 @@
 // Import only explicitly provided Standard MIDI note events. No URL access,
 // accompaniment inference, missing note reconstruction, or bundled music.
-import {parseMIDI} from './sequencer.js?v=49';
-import {CHORD_TYPES,makeChord} from './music.js?v=49';
-import {NOTE_TRACKS,NOTE_TRACK_BASE,MAX_TRACK_NOTES,normalizeStyleNote,styleNotePitch} from './style-notes.js?v=49';
-import {padPitch} from './pads.js?v=49';
+import {parseMIDI} from './sequencer.js?v=50';
+import {CHORD_TYPES,makeChord} from './music.js?v=50';
+import {NOTE_TRACKS,NOTE_TRACK_BASE,MAX_TRACK_NOTES,normalizeStyleNote,styleNotePitch} from './style-notes.js?v=50';
+import {MAX_STYLE_BARS} from './style-creator.js?v=50';
+import {padPitch} from './pads.js?v=50';
 export const MAX_PHRASE_FILE=3000000,MAX_SOURCE_GROUPS=256;
 export const STYLE_IMPORT_MODES=[['fixed','Fixed MIDI pitches'],['degree','Chord degree · exact chord tones only'],['mixed','Chord degree + explicit fixed fallback']];
 export const PAD_IMPORT_MODES=[['fixed','Fixed MIDI pitches'],['chord','Chord degree · exact chord tones only'],['drum','GM percussion notes']];
@@ -17,7 +18,7 @@ export function readPhraseMIDI(bytes,name='Local MIDI'){
  return {name:song.name,ppq:song.sourcePPQ,groups:result,orphanOff:song.orphanOff||0}
 }
 function sourceWindow(source,groupId,startBeat,span){
- if(!source||!int(source.ppq,1,32767)||!Array.isArray(source.groups)||!num(startBeat,0,8192)||!num(span,.25,16))throw Error('Invalid phrase window');
+ if(!source||!int(source.ppq,1,32767)||!Array.isArray(source.groups)||!num(startBeat,0,8192)||!num(span,.25,MAX_STYLE_BARS*4))throw Error('Invalid phrase window');
  const group=source.groups.find(x=>x.id===groupId);if(!group)throw Error('Choose a source track/channel');
  const start=startBeat*source.ppq,end=(startBeat+span)*source.ppq,selected=group.events.filter(e=>e.tick>=start-1e-7&&e.tick<end-1e-7);
  return {group,selected,start,span,excluded:group.events.length-selected.length,crossStart:group.events.filter(e=>e.tick<start-1e-7&&e.tick+e.length>start+1e-7).length}
@@ -31,7 +32,7 @@ function issue(out,e,beat,message){out.errors.push({note:e?.note??null,beat:Numb
 function sourceChord(root,quality){if(!int(root,0,11)||!Object.hasOwn(CHORD_TYPES,quality))throw Error('Choose a valid source root and chord quality');return makeChord(root,quality)}
 function countOverlap(out,events){const ends=new Map();for(const e of [...events].sort((a,b)=>a.absStep-b.absStep)){const start=e.absStep/4,end=start+e.beats;if((ends.get(e.pitch)||-1)>start+1e-8)out.overlaps++;ends.set(e.pitch,Math.max(ends.get(e.pitch)||-1,end))}}
 export function previewStylePhrase(source,{groupId,startBeat=0,bars=1,beats=4,track='bass',mode='fixed',root=0,quality='major'}={}){
- if(!int(bars,1,4)||![3,4].includes(beats)||!NOTE_TRACKS.includes(track)||!STYLE_IMPORT_MODES.some(([id])=>id===mode))throw Error('Invalid style phrase target');
+ if(!int(bars,1,MAX_STYLE_BARS)||![3,4].includes(beats)||!NOTE_TRACKS.includes(track)||!STYLE_IMPORT_MODES.some(([id])=>id===mode))throw Error('Invalid style phrase target');
  const window=sourceWindow(source,groupId,startBeat,bars*beats),out=previewBase(source,window),chord=sourceChord(root,quality),steps=beats*4,seen=new Set(),byBar=Array.from({length:bars},()=>[]);
  if(window.group.channel===9){issue(out,null,null,'MIDI channel 10 is percussion; use a Drum pad for these notes');return {...out,byBar}}
  for(const e of window.selected){

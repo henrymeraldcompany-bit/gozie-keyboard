@@ -1,6 +1,6 @@
 // Local explicitly assigned, beat-counted WAV audio accompaniment. No music
 // source library, URL fetching, note generation, chord/pitch reconstruction.
-import {sampleFingerprint} from './sample-fingerprint.js?v=49';
+import {sampleFingerprint} from './sample-fingerprint.js?v=50';
 export const AUDIO_STYLE_RATE_LIMIT=[.25,4],AUDIO_STYLE_BPM_LIMIT=[20,300];
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),num=(x,a,b)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b,int=(x,a,b)=>Number.isInteger(x)&&num(x,a,b);
 const idOK=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);

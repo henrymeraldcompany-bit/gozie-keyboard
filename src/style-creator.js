@@ -1,8 +1,8 @@
-import {normalizeAudioStyle} from './audio-style.js?v=49';
-import {dedicatedFill,fillDestination} from './arranger-transition.js?v=49';
+import {normalizeAudioStyle} from './audio-style.js?v=50';
+import {dedicatedFill,fillDestination} from './arranger-transition.js?v=50';
 // Original accompaniment editor. Legacy style-wide track overrides remain
 // the source of factory-derived variations until a particular section is edited.
-import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=49';
+import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=50';
 export const STYLE_TRACKS=['kick','snare','hat','crash','bass','chord','pad','phrase'];
 export const LEGACY_TRACKS=['kick','snare','hat','bass','chord'];
 export const STYLE_SECTIONS=[
@@ -11,7 +11,7 @@ export const STYLE_SECTIONS=[
  ['fill','Fill · classic'],['fill0','Fill A → Main A'],['fill1','Fill B → Main B'],['fill2','Fill C → Main C'],['fill3','Fill D → Main D'],['break','Break'],['ending1','Ending I'],['ending2','Ending II'],['ending3a','Ending III · bar 1'],['ending3b','Ending III · bar 2'],
 ];
 // Legacy key names are never changed. Extra bars use group@N (1-based).
-export const MAX_STYLE_BARS=4;
+export const MAX_STYLE_BARS=8;
 export const phraseGroup=key=>String(key).replace(/@\d+$/,'').replace(/^(intro3|ending3)[ab]$/,'$1');
 export const defaultPhraseBars=key=>['intro3','ending3'].includes(phraseGroup(key))?2:1;
 export const extendablePhrase=key=>/^(main[0-3]|intro[123]|ending[123])$/.test(phraseGroup(key));
