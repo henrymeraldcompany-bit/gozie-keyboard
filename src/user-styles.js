@@ -1,7 +1,7 @@
 // GOZIE local user-style files, independent from manufacturer/OEM formats.
 // Entries contain only arranger rhythm triggers and original app parameters.
-import {LEGACY_TRACKS,STYLE_TRACKS,normalizeCustomStyles} from './style-creator.js?v=22';
-import {normalizeOTSBank,resolvedOTS,factoryOTS} from './ots.js?v=22';
+import {LEGACY_TRACKS,STYLE_TRACKS,normalizeCustomStyles} from './style-creator.js?v=23';
+import {normalizeOTSBank,resolvedOTS,factoryOTS} from './ots.js?v=23';
 export const USER_STYLE_LIMIT=32,STYLE_FILE_FORMAT='gozie-user-style';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
@@ -40,7 +40,7 @@ export function snapshotUserStyle(state,factories,id,name){
  // A legacy base override is flattened into the new independent rhythm, while
  // untouched factory behavior and fully edited section triggers stay exact.
  const base=Object.fromEntries(LEGACY_TRACKS.map(k=>[k,[...(entry.base[k]??source[k])]]));
- return validateUserStyle({id,name,sourceFactory:source.id,tempo:state.tempo,beats:source.beats,swing:source.swing??.5,variation:state.variation,dynamics:state.dynamics,base,custom:{base:{},sections:clone(entry.sections)},ots:resolvedOTS(state)},factories);
+ return validateUserStyle({id,name,sourceFactory:source.id,tempo:state.tempo,beats:source.beats,swing:source.swing??.5,variation:state.variation,dynamics:state.dynamics,base,custom:{base:{},sections:clone(entry.sections),...(entry.lengths?{lengths:clone(entry.lengths)}:{})},ots:resolvedOTS(state)},factories);
 }
 export function recallUserStyle(state,entry,factories){
  const s=validateUserStyle(entry,factories);
@@ -70,7 +70,7 @@ export function toggleUserBase(style,track,step,factories){
 export function resizeUserStyle(style,beats,factories){
  if(![3,4].includes(beats))throw Error('Invalid user style meter');
  const limit=beats*4,clip=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v.filter(n=>n<limit)]));
- return validateUserStyle({...style,beats,base:clip(style.base),custom:{base:clip(style.custom.base),sections:Object.fromEntries(Object.entries(style.custom.sections).map(([key,v])=>[key,clip(v)]))}},factories);
+ return validateUserStyle({...style,beats,base:clip(style.base),custom:{base:clip(style.custom.base),sections:Object.fromEntries(Object.entries(style.custom.sections).map(([key,v])=>[key,clip(v)])),...(style.custom.lengths?{lengths:clone(style.custom.lengths)}:{})}},factories);
 }
 export function styleFile(style,factories){
  return {format:STYLE_FILE_FORMAT,version:1,style:validateUserStyle(style,factories)};
