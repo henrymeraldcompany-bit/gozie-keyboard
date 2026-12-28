@@ -1,16 +1,17 @@
-import {normalizeMultisample} from './multisample.js?v=48';
-import {normalizeSampleMapping} from './sample-instruments.js?v=48';
-import {resolveCompressor} from './dynamics-insert.js?v=48';
-import {VOICES} from './music.js?v=48';
-import {clamp,vlq} from './music.js?v=48';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=48';
+import {staffClef,staffZoom} from './staff-score.js?v=49';
+import {normalizeMultisample} from './multisample.js?v=49';
+import {normalizeSampleMapping} from './sample-instruments.js?v=49';
+import {resolveCompressor} from './dynamics-insert.js?v=49';
+import {VOICES} from './music.js?v=49';
+import {clamp,vlq} from './music.js?v=49';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=49';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>({4:3,24:9,33:12})[p]??[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
 const GM_FOR_VOICE=[0,0,1,4,5,7,16,17,19,24,25,27,33,38,32,48,40,52,61,56,73,68,65,21,88,90,81,80,8,12,11,14];
 export const voiceProgram=v=>({47:4,48:24,49:33,50:48,51:40,52:65,53:16,54:17})[v]??GM_FOR_VOICE[v]??0;
 export const makeTrack=(ch,program=0)=>({name:ch===9?'Drums':'Channel '+(ch+1),program,voice:gmVoice(program),override:false,enabled:true,volume:.7,pan:0,octave:0,muted:false,solo:false});
-export const newSong=(name='Untitled song')=>({name,ppq:PPQ,events:[],tempos:[{tick:0,us:500000}],meters:defaultMeters(),cues:[],scoreChannel:0,scoreMode:'editor',tracks:Array.from({length:16},(_,i)=>makeTrack(i))});
+export const newSong=(name='Untitled song')=>({name,ppq:PPQ,events:[],tempos:[{tick:0,us:500000}],meters:defaultMeters(),cues:[],scoreChannel:0,scoreMode:'editor',scoreNotation:'roll',scoreClef:'auto',scoreZoom:100,tracks:Array.from({length:16},(_,i)=>makeTrack(i))});
 const isInt=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
 export function normalizedTempos(tempos){
  const ordered=new Map([[0,500000]]);
@@ -28,7 +29,7 @@ export function secondsToTick(s,timeline,ppq=PPQ){const p=timeline[indexAt(timel
 export function songDuration(song){const notes=song.events.reduce((n,e)=>Math.max(n,e.tick+e.length),PPQ*4);return Math.min(MAX_TICK,(song.cues||[]).reduce((n,c)=>Math.max(n,c.tick+1),notes))}
 export function sanitizeSong(input){
  if(!input||typeof input.name!=='string'||!Array.isArray(input.events)||input.events.length>MAX_NOTES||!Array.isArray(input.tempos)||input.tempos.length>2048||!Array.isArray(input.tracks)||input.tracks.length!==16)throw Error('Invalid song project');
- const s=newSong(input.name.trim().slice(0,80)||'Untitled song');s.tempos=normalizedTempos(input.tempos);s.meters=normalizeMeters(input.meters);s.cues=normalizeCues(input.cues);s.scoreChannel=scoreChannel(input.scoreChannel);s.scoreMode=input.scoreMode==='score'?'score':'editor';
+ const s=newSong(input.name.trim().slice(0,80)||'Untitled song');s.tempos=normalizedTempos(input.tempos);s.meters=normalizeMeters(input.meters);s.cues=normalizeCues(input.cues);s.scoreChannel=scoreChannel(input.scoreChannel);s.scoreMode=input.scoreMode==='score'?'score':'editor';s.scoreNotation=input.scoreNotation==='staff'?'staff':'roll';s.scoreClef=staffClef(input.scoreClef);s.scoreZoom=staffZoom(input.scoreZoom);
  s.tracks=input.tracks.map((t,i)=>{if(!t||!isInt(t.program,0,127)||!isInt(t.voice,0,VOICES.length-1)||!finite(t.volume)||!finite(t.pan))throw Error('Invalid track');if(t.sample&&t.multisample)throw Error('Conflicting track sample modes');return {...makeTrack(i,t.program),name:typeof t.name==='string'?t.name.slice(0,40):'Channel '+(i+1),voice:t.voice,override:!!t.override,volume:clamp(t.volume,0,1),pan:clamp(t.pan,-1,1),muted:!!t.muted,solo:!!t.solo,...(Object.hasOwn(t,'compressor')?{compressor:resolveCompressor(t.compressor)}:{}),...(i!==9&&t.override&&Object.hasOwn(t,'sample')?{sample:normalizeSampleMapping(t.sample)}:{}),...(i!==9&&t.override&&Object.hasOwn(t,'multisample')?{multisample:normalizeMultisample(t.multisample)}:{})}});
  s.events=input.events.map((e,i)=>{if(!e||!isInt(e.tick,0,MAX_TICK)||!isInt(e.length,1,MAX_TICK)||e.tick+e.length>MAX_TICK||!isInt(e.note,0,127)||!isInt(e.velocity,1,127)||!isInt(e.channel,0,15))throw Error('Invalid note');return {id:i+1,tick:e.tick,length:e.length,note:e.note,velocity:e.velocity,channel:e.channel,program:isInt(e.program,0,127)?e.program:s.tracks[e.channel].program}});
  return s;

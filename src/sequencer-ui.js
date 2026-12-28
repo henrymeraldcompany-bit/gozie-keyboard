@@ -1,13 +1,14 @@
-import {normalizeMultisample,multisampleProblems} from './multisample.js?v=48';
-import {practiceSteps,practicePlan,WaitPractice} from './wait-practice.js?v=48';
-import {sampleLabel,sampleFor} from './sample-instruments.js?v=48';
-import {VOICES,noteName,clamp} from './music.js?v=48';
-import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=48';
-import {renderSequenceWAV} from './wav.js?v=48';
-import {DRUM_KITS,drumName} from './drums.js?v=48';
-import {meterBar,normalizeCues,scoreChannel,songMarkers,markerPosition,markerSection,activeScoreCues} from './score.js?v=48';
-import {renderScorePanel,updateScorePanel} from './score-ui.js?v=48';
-import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=48';
+import {staffClef,staffZoom} from './staff-score.js?v=49';
+import {normalizeMultisample,multisampleProblems} from './multisample.js?v=49';
+import {practiceSteps,practicePlan,WaitPractice} from './wait-practice.js?v=49';
+import {sampleLabel,sampleFor} from './sample-instruments.js?v=49';
+import {VOICES,noteName,clamp} from './music.js?v=49';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=49';
+import {renderSequenceWAV} from './wav.js?v=49';
+import {DRUM_KITS,drumName} from './drums.js?v=49';
+import {meterBar,normalizeCues,scoreChannel,songMarkers,markerPosition,markerSection,activeScoreCues} from './score.js?v=49';
+import {renderScorePanel,updateScorePanel} from './score-ui.js?v=49';
+import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=49';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';
@@ -159,6 +160,7 @@ export function createSequencer({synth,midiOut,midiWhen,getState,enableAudio,not
   if(t.id==='seqPracticeScope'){practiceScope=t.value==='marker'?'marker':'song';refresh();return}
   if(t.id==='seqPracticeChannel'){changeChannel(Number(t.value));persist();refresh();return}
   if(t.id==='seqScoreChannel'){changeChannel(Number(t.value));persist();refresh();return}
+  if(t.id==='seqScoreNotation'||t.id==='seqScoreClef'||t.id==='seqScoreZoom'){if(t.id==='seqScoreNotation')song.scoreNotation=t.value==='staff'?'staff':'roll';else if(t.id==='seqScoreClef')song.scoreClef=staffClef(t.value);else song.scoreZoom=staffZoom(Number(t.value));persist();refresh();return}
   if(t.id==='seqMarkerSelect'){markerSelected=t.value===''?null:Number(t.value);refresh();return}
   if(t.id==='seqCueSelect'){cueSelected=Number(t.value);refresh();return}
   if(t.id==='seqVoice'){const track=song.tracks[channel];edit();if(t.value==='multi-active'){refresh();return}if(t.value.startsWith('multi:')){const asset=(getState().multisampleBank||[]).find(x=>x.id===t.value.slice(6));if(asset){if(multisampleProblems(asset,getState().sampleBank).length){notify('Multisample has missing or changed local assets');refresh();return}track.multisample=normalizeMultisample(asset);delete track.sample;track.override=true}}else if(t.value.startsWith('sample:')){const asset=(getState().sampleBank||[]).find(x=>x.id===t.value.slice(7));if(asset){track.sample={...asset.mapping};delete track.multisample;track.override=true}}else{const n=Number(t.value);track.override=n>=0;if(n>=0)track.voice=n;delete track.sample;delete track.multisample}persist();refresh()}
