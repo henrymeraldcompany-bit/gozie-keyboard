@@ -19,7 +19,7 @@ test('procedural period has no DC, exact harmonic placement, sample-rate-invaria
 test('classic patches preserve legacy envelope/model/program identities and original full patch import',()=>{
  for(const [id,classic,model,old,adsr,program] of [[15,50,'bowed','strings',[.18,.4,.7,.7],48],[16,51,'bowed','strings',[.08,.2,.72,.3],40],[22,52,'sax','reed',[.04,.22,.65,.23],65],[6,53,'drawbar','organ',[.012,.1,.85,.1],16],[7,54,'drawbar','organ',[.01,.12,.9,.12],17]]){assert.equal(VOICES[id].model,model);const patch=resolvePatch(classic);assert.equal(patch.model,old);assert.deepEqual([patch.attack,patch.decay,patch.sustain,patch.release],adsr);assert.equal(voiceProgram(classic),program);assert.equal(voiceProgram(id),program);assert.equal(resolvePatch(id,patch).model,old);assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Original edited voice',voice:id,patch}))[0].patch,resolvePatch(id,patch));assert.equal(patch.velocity,1)}
  assert.equal(resolvePatch(6).velocity,.25);assert.equal(resolvePatch(6,{velocity:.8}).velocity,.8);
- const old=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][Math.floor(p/8)],special={4:3,24:9,33:12};for(let p=0;p<128;p++)assert.equal(gmVoice(p),special[p]??old(p));
+ const old=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][Math.floor(p/8)],special={4:3,24:9,33:12,68:44,71:43};for(let p=0;p<128;p++)assert.equal(gmVoice(p),special[p]??old(p));
 });
 
 test('two original flute presets have independently shaped breath and pressure-dependent band-limited tone',()=>{
@@ -49,4 +49,16 @@ test('original brass pressure shapes the focused trumpet and softer ensemble whi
 });
 test('brass classic choices preserve original envelopes, model and exact GM program identities',()=>{
  for(const [id,classic,adsr,color,program] of [[18,57,[.06,.2,.6,.22],2,61],[19,58,[.018,.22,.65,.15],3,56]]){assert.equal(VOICES[id].model,'windbrass');const p=resolvePatch(classic);assert.equal(p.model,'brass');assert.deepEqual([p.attack,p.decay,p.sustain,p.release],adsr);assert.equal(p.color,color);assert.equal(p.cutoff,18000);assert.equal(p.resonance,.707);assert.equal(p.velocity,1);assert.equal(voiceProgram(id),program);assert.equal(voiceProgram(classic),program);assert.equal(resolvePatch(id,p).model,'brass');assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Original brass patch',voice:id,patch:p}))[0].patch,resolvePatch(id,p))}
+});
+test('original single and double reeds have distinct upper bore harmonics and pressure response',()=>{
+ const parity=p=>{const even=p.main.filter((_,i)=>i%2===1).reduce((n,x)=>n+x*x,0),odd=p.main.filter((_,i)=>i&&i%2===0).reduce((n,x)=>n+x*x,0);return even/odd};
+ for(const color of [1,2]){
+  const soft=sustainedProfile('windreed',69,.25,1,color),hard=sustainedProfile('windreed',69,.85,1,color);
+  assert(energy(hard)>energy(soft)*3);assert(hard.noise>soft.noise);assert.equal(hard.second.length,0);assert(hard.brightnessHold>hard.brightnessStart);
+  assert(color===1?parity(hard)<.2:parity(hard)>1);assert(Math.abs(hard.main[2]/hard.main[0])>.4);
+  for(const sr of [22050,44100,48000,96000])for(const n of [36,60,84,110]){const p=sustainedProfile('windreed',n,1,1,color,sr),f=440*2**((n-69)/12);assert(p.main[0]>0);for(const [i,x] of p.main.entries())if(x)assert(f*(i+1)<sr*.33);const pcm=sustainedPCM(p.main);assert(pcm.every(Number.isFinite));assert(Math.abs(pcm.reduce((n,x)=>n+x,0)/pcm.length)<1e-7)}
+ }
+});
+test('reed classic choices preserve legacy envelopes and exact corrected MIDI program identity',()=>{
+ for(const [id,classic,adsr,color,program] of [[43,59,[.022,.2,.75,.15],1,71],[44,60,[.023,.2,.75,.16],2,68]]){assert.equal(VOICES[id].model,'windreed');const p=resolvePatch(classic);assert.equal(p.model,'air');assert.deepEqual([p.attack,p.decay,p.sustain,p.release],adsr);assert.equal(p.color,color);assert.equal(p.cutoff,18000);assert.equal(p.resonance,.707);assert.equal(p.velocity,1);assert.equal(voiceProgram(id),program);assert.equal(voiceProgram(classic),program);assert.equal(gmVoice(program),id);assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Original reed patch',voice:id,patch:p}))[0].patch,resolvePatch(id,p))}
 });

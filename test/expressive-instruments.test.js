@@ -18,8 +18,8 @@ test('classic presets retain old model and exact envelope, while saved full edit
  for(const [id,classic,model,old,adsr] of triples){assert.equal(VOICES[id].model,model);const c=resolvePatch(classic);assert.equal(c.model,old);assert.deepEqual([c.attack,c.decay,c.sustain,c.release],adsr);const legacy={...c,model:old};assert.equal(resolvePatch(id,legacy).model,old);assert.deepEqual(importVoicePatch([],voicePatchFile({name:'Original',voice:id,patch:legacy}))[0].patch,resolvePatch(id,legacy));assert.equal(voiceProgram(id),voiceProgram(classic))}
  assert.equal(defaultState().parts[3].voice,9);assert.equal(defaultState().parts[5].voice,12)
 });
-test('only three exact GM programs change renderer family; correct export identity and explicit override preserved',()=>{
- const old=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][Math.floor(p/8)],special={4:3,24:9,33:12};
+test('only five exact GM programs change renderer family; correct export identity and explicit override preserved',()=>{
+ const old=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][Math.floor(p/8)],special={4:3,24:9,33:12,68:44,71:43};
  for(let p=0;p<128;p++)assert.equal(gmVoice(p),special[p]??old(p));
- for(const [p,id,classic] of [[4,3,47],[24,9,48],[33,12,49]]){assert.equal(voiceProgram(id),p);assert.equal(voiceProgram(classic),p);const song=newSong();song.events=[{id:1,tick:0,length:480,note:60,velocity:80,channel:0,program:p}];song.tracks[0].program=p;assert.equal(planAudioRender(song).events[0].voice,id);song.tracks[0].override=true;song.tracks[0].voice=classic;assert.equal(planAudioRender(song).events[0].voice,classic)}
+ for(const [p,id,classic] of [[4,3,47],[24,9,48],[33,12,49],[68,44,60],[71,43,59]]){assert.equal(voiceProgram(id),p);assert.equal(voiceProgram(classic),p);const song=newSong();song.events=[{id:1,tick:0,length:480,note:60,velocity:80,channel:0,program:p}];song.tracks[0].program=p;assert.equal(planAudioRender(song).events[0].voice,id);song.tracks[0].override=true;song.tracks[0].voice=classic;assert.equal(planAudioRender(song).events[0].voice,classic)}
 });

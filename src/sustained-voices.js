@@ -2,7 +2,7 @@
 // procedural periodic wavetables. No instrument recordings or proprietary coefficient sets.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
 const bump=(f,centre,width)=>1/(1+((f-centre)/width)**2);
-export const SUSTAINED_MODELS=['bowed','sax','drawbar','windflute','windbrass'];
+export const SUSTAINED_MODELS=['bowed','sax','drawbar','windflute','windbrass','windreed'];
 export const MAX_SUSTAINED_WAVES=96;
 export function sustainedProfile(model,note,velocity,articulation=1,color=1,sampleRate=44100,fundamental=440*2**((note-69)/12)){
  if(!SUSTAINED_MODELS.includes(model))return null;
@@ -47,6 +47,16 @@ export function sustainedProfile(model,note,velocity,articulation=1,color=1,samp
   noise=(.018+.044*hard)*(.65+.35*a);noiseHz=1550+1350*hard+300*register;motion=ensemble?.045:.025;motionRate=ensemble?3.8:4.9;
   brightnessStart=Math.max(fundamental*1.65,900+1150*hard);
   brightnessHold=Math.max(fundamental*2.15,2400+3550*hard);brightnessTime=(ensemble?.060:.035)+.020*(1-register);
+ }else if(model==='windreed'){
+  // Original single- and double-reed approximations. The nearly cylindrical
+  // clarinet bore emphasizes odd harmonics in the lower register. The
+  // conical double reed admits both parities and a nasal upper formant.
+  const single=c<1.5,base=single?[1,.08,.58,.055,.30,.035,.16,.025,.08,.014,.041,.008]:[1,.46,.44,.34,.245,.19,.135,.09,.054,.036,.022,.012];
+  const evenLift=single?1+register*1.1:1;
+  main=base.map((q,i)=>{const h=i+1,f=h*fundamental,formant=single?1+.18*bump(f,1200,610)+.28*bump(f,2600,900):1+.24*bump(f,900,420)+.53*bump(f,2300,850),bright=(.24+.76*hard)**(i*.62)*(1+c*.025*i),parity=h%2===0?evenLift:1;return limit(h)?q*(i?formant*bright*parity:1)*(h%4===3?-1:1):0});
+  noise=(single?.024:.045)+(single?.038:.066)*hard;noiseHz=(single?1650:2050)+1350*hard+300*register;motion=single?.022:.034;motionRate=single?3.9:4.8;
+  brightnessStart=Math.max(fundamental*1.65,(single?760:1100)+1050*hard);
+  brightnessHold=Math.max(fundamental*2.2,(single?2200:2850)+3200*hard);brightnessTime=(single?.035:.029)+.018*(1-register);
  }else{
   // General drawbar ratios, not the registrations of a named organ.
   // A secondary oscillator at f/2 carries only the sub-octave and

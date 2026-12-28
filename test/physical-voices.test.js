@@ -6,7 +6,7 @@ import {resolvePatch,addVoicePatch,importVoicePatch,voicePatchFile} from '../src
 import {newSong,sanitizeSong} from '../src/sequencer.js';
 test('14 appended factory voices retain old IDs and have distinct physical profiles',()=>{
  assert.equal(VOICES[0].name,'Concert Piano');assert.equal(VOICES[31].name,'Air Bells');
- const legacyPhysical=VOICES.slice(32,46).map(v=>v.id===42?VOICES[56]:v);const signatures=legacyPhysical.map(v=>JSON.stringify(physicalProfile(v.model,v.color,.75)));
+ const legacyPhysical=VOICES.slice(32,46).map(v=>({42:VOICES[56],43:VOICES[59],44:VOICES[60]})[v.id]??v);const signatures=legacyPhysical.map(v=>JSON.stringify(physicalProfile(v.model,v.color,.75)));
  assert.equal(new Set(signatures).size,14);assert(VOICES.slice(32,46).every(v=>v.id>=32));assert.equal(physicalProfile('piano',0,1),null);assert.equal(VOICES[46].model,'piano');assert.equal(VOICES[46].name,'Classic Piano');
  for(const v of legacyPhysical){const p=physicalProfile(v.model,v.color,.75);assert(p.partials.every(x=>x.ratio>0&&x.level>0));assert(p.partials.reduce((n,x)=>n+x.level,0)<1.3)}
 });

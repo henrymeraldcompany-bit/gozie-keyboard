@@ -1,6 +1,6 @@
 // Physically held notes only, not sustain tails. Note-off never chooses a new
 // chord. Advanced modes settle complete voicings before committing.
-import {detectChord} from './music.js?v=55';
+import {detectChord} from './music.js?v=56';
 const validNotes=notes=>[...new Set(notes)].sort((a,b)=>a-b);
 const signature=notes=>validNotes(notes).join(',');
 export const FULL_GESTURE_MS=110;
