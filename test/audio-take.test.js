@@ -31,3 +31,7 @@ test('local partial metadata probe aborts and revokes its temporary URL, never a
  const q=probePartialTake(blob('data'),{makeMedia:()=>m,createURL:()=> 'blob:ok',revokeURL:u=>urls.push(u)});m.readyState=1;m.duration=1;m.onloadedmetadata();assert.equal(await q,true);assert.equal(urls.at(-1),'blob:ok');
  assert.equal(takeFilename('audio/mp4',true),'GOZIE-performance-partial.m4a')
 });
+
+test('explicit live-context interruption disarms capture and retains only verified partial; never auto-downloads/restarts',async()=>{
+ const r=rig(),d=r.recorder;assert.equal(d.interruptCapture('Audio suspended'),false);assert(d.start({}));const rec=r.records[0];rec.chunk(blob('captured before suspend'));assert(d.interruptCapture('Live audio context suspended'));assert(!d.recording);assert.equal(r.routes.at(-1),false);rec.chunk(blob('final data'));rec.finish();await r.flush();assert.equal(d.active,null);assert.equal(d.retained.reason,'Live audio context suspended');assert(d.retained.partial);assert.equal(r.downloaded.length,0);assert.equal(r.records.length,1);assert(d.downloadAgain());assert.equal(r.downloaded[0].name,'GOZIE-performance-partial.wav');
+});

@@ -1,12 +1,12 @@
-import {resolveMultisample} from './multisample.js?v=42';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=42';
-import {VOICES,clamp} from './music.js?v=42';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=42';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=42';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=42';
-import {tunedFrequency} from './scale-tuning.js?v=42';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=42';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=42';
+import {resolveMultisample} from './multisample.js?v=43';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=43';
+import {VOICES,clamp} from './music.js?v=43';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=43';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM} from './drums.js?v=43';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=43';
+import {tunedFrequency} from './scale-tuning.js?v=43';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=43';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=43';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.modulation=0;this.localPressure=0}
  async init(state,offlineContext=null){
@@ -25,6 +25,20 @@ export class Synth{
  }
  update(s){this.drumSetup=normalizeDrumSetup(s.drumKit);for(const [id,cached] of this.sampleBuffers)if(!s.sampleBank?.some(x=>x.id===id&&x.pcm===cached.pcm))this.sampleBuffers.delete(id);if(!this.ctx)return;for(const asset of s.sampleBank||[])this.sampleBuffer(asset);const t=this.ctx.currentTime;for(const bus of this.masterBuses)updateMasterBus(bus,s.masterFX,t,this.offline);this.master.gain.setTargetAtTime(s.master*.8,t,.015);this.wet.gain.setTargetAtTime(s.reverb*.55,t,.025);this.delayWet.gain.setTargetAtTime(s.delay*.45,t,.025);const solo=s.parts.some(p=>p.solo);s.parts.forEach((p,i)=>{const a=this.parts[i];a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)});for(const o of this.all)if(o.expressive&&!o.releasing)this.applyExpression(o,s.parts[o.part]?.expression,t)}
  mix(a,p,t){const m=resolveMix(p.mix);for(const k of ['low','mid','high'])a[k].gain.setTargetAtTime(m[k],t,.025);a.rev.gain.setTargetAtTime(m.reverbSend,t,.025);a.del.gain.setTargetAtTime(m.delaySend,t,.025);a.insert.update(p.compressor,this.offline)}
+ // An OS/context interruption must not replay delay/IR memory after
+ // resume. Rebuild only live send internals; keep all saved mixer settings,
+ // the original impulse response, recorder and master bus routes intact.
+ clearLiveEffectTails(){
+  const c=this.ctx;if(!c||this.offline||c.state==='closed'||!this.reverb||!this.delay)return;
+  const oldReverb=this.reverb,oldDelay=this.delay,oldFeedback=this.feedback;
+  // Fail closed: even if allocation fails, old buffered sound cannot resume.
+  for(const n of [oldReverb,oldDelay,oldFeedback])try{n.disconnect()}catch{}
+  try{const r=c.createConvolver(),d=c.createDelay(1),f=c.createGain();r.normalize=oldReverb.normalize;r.buffer=oldReverb.buffer;d.delayTime.value=oldDelay.delayTime.value;f.gain.value=oldFeedback.gain.value;
+   r.connect(this.wet);d.connect(f).connect(d);d.connect(this.delayWet);
+   for(const a of this.parts){a.rev.disconnect();a.del.disconnect();a.rev.connect(r);a.del.connect(d)}
+   this.reverb=r;this.delay=d;this.feedback=f;return true;
+  }catch{return false}
+ }
  resetMultisampleRoundRobin(from=0,to=26){for(const key of this.multiRoundRobin.keys())if(typeof key==='number'&&key>=from&&key<to||typeof key==='string'&&from===0&&to===26)this.multiRoundRobin.delete(key)}
  sampleBuffer(asset){const cached=this.sampleBuffers.get(asset.id);if(cached&&cached.pcm===asset.pcm&&cached.rate===asset.rate)return cached.buffer;const buffer=sampleAudioBuffer(this.ctx,asset);this.sampleBuffers.set(asset.id,{pcm:asset.pcm,rate:asset.rate,buffer});return buffer}
  note(part,n,velocity,s,{when,duration,id,voice,group='live',expressive=false,pressure,legatoFrom}={}){
@@ -95,6 +109,24 @@ export class Synth{
   const cleanup=()=>{if(!this.audioPads.delete(o))return;source.onended=null;try{source.disconnect();gain.disconnect()}catch{}onEnded()};
   o.cleanup=cleanup;source.onended=cleanup;
   try{source.start(t)}catch(e){cleanup();throw e}return o
+ }
+ // Each Audio Style beat owns one exact local PCM slice. Distinct sources
+ // make real tempo/section changes causal, and hard arranger Stop cancels
+ // even lookahead starts through the same group cleanup as note tracks.
+ endAudioStyleAt(when){
+  if(!this.ctx)return;const now=this.ctx.currentTime,t=Math.max(now,when);
+  for(const o of this.audioPads){if(!o.audioStyle||o.end<=t)continue;const fade=Math.max(now,t-.003);
+   try{try{o.gain.gain.cancelAndHoldAtTime(fade)}catch{o.gain.gain.cancelScheduledValues(fade);o.gain.gain.setValueAtTime(o.level,fade)}o.gain.gain.linearRampToValueAtTime(0,t);o.source.stop(t)}catch{}o.end=t;
+  }
+ }
+ startAudioStyleBeat(plan,when){
+  if(!this.ctx||this.ctx.state!=='running'||plan?.status!=='ready'||!this.parts[4])return null;
+  const c=this.ctx,t=Math.max(c.currentTime,when),end=t+plan.outputDuration,fade=Math.min(.003,plan.outputDuration/8),source=c.createBufferSource(),gain=c.createGain(),level=clamp(plan.level,0,1);
+  source.buffer=this.sampleBuffer(plan.asset);source.playbackRate.value=plan.rate;source.detune.value=0;source.loop=false;
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+fade);gain.gain.setValueAtTime(level,end-fade);gain.gain.linearRampToValueAtTime(0,end);source.connect(gain).connect(this.parts[4].gain);
+  const o={source,gain,group:'arranger',when:t,end,level,audioStyle:true};this.audioPads.add(o);
+  const cleanup=()=>{if(!this.audioPads.delete(o))return;source.onended=null;try{source.disconnect();gain.disconnect()}catch{}};o.cleanup=cleanup;source.onended=cleanup;
+  try{source.start(t,plan.offset,plan.duration);source.stop(end)}catch(e){cleanup();throw e}return o
  }
  setAudioPadLevel(group,level){if(!this.ctx||!Number.isFinite(level))return;for(const o of this.audioPads)if(o.group===group){const t=Math.max(o.when,this.ctx.currentTime);o.gain.gain.cancelScheduledValues(t);if(this.ctx.currentTime<o.when)o.gain.gain.setValueAtTime(clamp(level,0,1),t);else o.gain.gain.setTargetAtTime(clamp(level,0,1),t,.012)}}
  stopAudioPad(group){if(!this.ctx)return;const now=this.ctx.currentTime;for(const o of [...this.audioPads]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(now);o.gain.gain.setValueAtTime(0,now);o.source.stop(now)}catch{}o.cleanup()}}

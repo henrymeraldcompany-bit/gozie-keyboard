@@ -1,7 +1,8 @@
-import {dedicatedFill,fillDestination} from './arranger-transition.js?v=42';
+import {normalizeAudioStyle} from './audio-style.js?v=43';
+import {dedicatedFill,fillDestination} from './arranger-transition.js?v=43';
 // Original accompaniment editor. Legacy style-wide track overrides remain
 // the source of factory-derived variations until a particular section is edited.
-import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=42';
+import {NOTE_TRACKS,NOTE_TRACK_BASE,normalizeNoteTrack,normalizeNoteTracks,checkNoteLimit,styleNoteEvents} from './style-notes.js?v=43';
 export const STYLE_TRACKS=['kick','snare','hat','crash','bass','chord','pad','phrase'];
 export const LEGACY_TRACKS=['kick','snare','hat','bass','chord'];
 export const STYLE_SECTIONS=[
@@ -26,7 +27,8 @@ export function phraseBarIndex(key){if(/^(intro3|ending3)b$/.test(key))return 1;
 const validKey=k=>{try{return typeof k==='string'&&phraseBarKey(k,phraseBarIndex(k))===k}catch{return false}};
 const lengthsOf=entry=>entry?.lengths||{};
 const notesOf=entry=>entry?.noteSections||{};
-const withExtras=(entry,lengths,notes={})=>({...entry,...(Object.keys(lengths).length?{lengths:{...lengths}}:{}),...(Object.keys(notes).length?{noteSections:{...notes}}:{})});
+const audioOf=entry=>entry?.audioSections||{};
+const withExtras=(entry,lengths,notes={},audio={})=>({...entry,...(Object.keys(lengths).length?{lengths:{...lengths}}:{}),...(Object.keys(notes).length?{noteSections:{...notes}}:{}),...(Object.keys(audio).length?{audioSections:{...audio}}:{})});
 export function styleBarChoices(custom={}){const seen=new Set(),out=[];for(const [key,label] of STYLE_SECTIONS){const group=phraseGroup(key);if(seen.has(group))continue;seen.add(group);const n=phraseBars(group,custom),base=label.replace(/ · bar \d+$/,'');for(let i=0;i<n;i++)out.push([phraseBarKey(group,i),base+(n>1?' · bar '+(i+1):'')])}return out}
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const own=(x,k)=>Object.hasOwn(x,k);
@@ -49,18 +51,18 @@ export function normalizeCustomStyles(raw,styles){
   if(!/^(0|[1-9][0-9]*)$/.test(id)||!styles[Number(id)]||!object(entry))throw Error('Invalid style');
   const length=styles[Number(id)].beats*4;
   if(!own(entry,'base')&&!own(entry,'sections')){out[id]={base:checkedTracks(entry,LEGACY_TRACKS,length,true),sections:{}};continue}
-  if(Object.keys(entry).some(k=>!['base','sections','lengths','noteSections'].includes(k))||!object(entry.sections??{})||!object(entry.lengths??{})||!object(entry.noteSections??{}))throw Error('Invalid style sections');
+  if(Object.keys(entry).some(k=>!['base','sections','lengths','noteSections','audioSections'].includes(k))||!object(entry.sections??{})||!object(entry.lengths??{})||!object(entry.noteSections??{})||!object(entry.audioSections??{}))throw Error('Invalid style sections');
   const lengths={};for(const [key,count] of Object.entries(entry.lengths??{})){if(!extendablePhrase(key)||key!==phraseGroup(key)||!Number.isInteger(count)||count<defaultPhraseBars(key)||count>MAX_STYLE_BARS)throw Error('Invalid style phrase length');if(count!==defaultPhraseBars(key))lengths[key]=count}
   const sections={};
   for(const [key,tracks] of Object.entries(entry.sections??{})){
    if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,{lengths}))throw Error('Invalid style section');
    sections[key]=checkedTracks(tracks,STYLE_TRACKS,length);
   }
-  const notes={};for(const [key,tracks] of Object.entries(entry.noteSections??{})){if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,{lengths}))throw Error('Invalid style note bar');const normalized=normalizeNoteTracks(tracks,length);if(Object.keys(normalized).length)notes[key]=normalized}out[id]=withExtras({base:checkedTracks(entry.base??{},LEGACY_TRACKS,length),sections},lengths,checkNoteLimit(notes));
+  const notes={};for(const [key,tracks] of Object.entries(entry.noteSections??{})){if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,{lengths}))throw Error('Invalid style note bar');const normalized=normalizeNoteTracks(tracks,length);if(Object.keys(normalized).length)notes[key]=normalized}const audio={};for(const [key,value] of Object.entries(entry.audioSections??{})){if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,{lengths}))throw Error('Invalid Audio Style bar');audio[key]=normalizeAudioStyle(value,styles[Number(id)].beats)}out[id]=withExtras({base:checkedTracks(entry.base??{},LEGACY_TRACKS,length),sections},lengths,checkNoteLimit(notes),audio);
  }
  return out;
 }
-function entryOf(raw){return raw?.base||raw?.sections||raw?.lengths||raw?.noteSections?withExtras({base:raw.base||{},sections:raw.sections||{}},lengthsOf(raw),notesOf(raw)):{base:raw||{},sections:{}}}
+function entryOf(raw){return raw?.base||raw?.sections||raw?.lengths||raw?.noteSections||raw?.audioSections?withExtras({base:raw.base||{},sections:raw.sections||{}},lengthsOf(raw),notesOf(raw),audioOf(raw)):{base:raw||{},sections:{}}}
 export function sectionKey(section,variation=0,bar=0,custom={}){
  const group=section==='main'?'main'+Math.max(0,Math.min(3,Math.floor(variation)||0)):phraseGroup(section);
  if(!extendablePhrase(group))return validKey(group)?group:'main0';
@@ -75,10 +77,10 @@ export function sectionTransport(key,variation=0){
 }
 export function resizeStylePhrase(custom,style,key,count){
  const group=phraseGroup(key);if(!extendablePhrase(group)||!Number.isInteger(count)||count<defaultPhraseBars(group)||count>MAX_STYLE_BARS)throw Error('Invalid style phrase length');
- const old=entryOf(custom[style.id]),lengths={...lengthsOf(old)},sections={...old.sections},notes={...notesOf(old)};
+ const old=entryOf(custom[style.id]),lengths={...lengthsOf(old)},sections={...old.sections},notes={...notesOf(old)},audio={...audioOf(old)};
  if(count===defaultPhraseBars(group))delete lengths[group];else lengths[group]=count;
- for(const map of [sections,notes])for(const k of Object.keys(map))if(phraseGroup(k)===group&&phraseBarIndex(k)>=count)delete map[k];
- const next={...custom};if(Object.keys(old.base).length||Object.keys(sections).length||Object.keys(lengths).length||Object.keys(notes).length)next[style.id]=withExtras({base:cloneTracks(old.base),sections},lengths,notes);else delete next[style.id];return next
+ for(const map of [sections,notes,audio])for(const k of Object.keys(map))if(phraseGroup(k)===group&&phraseBarIndex(k)>=count)delete map[k];
+ const next={...custom};if(Object.keys(old.base).length||Object.keys(sections).length||Object.keys(lengths).length||Object.keys(notes).length||Object.keys(audio).length)next[style.id]=withExtras({base:cloneTracks(old.base),sections},lengths,notes,audio);else delete next[style.id];return next
 }
 const eventTrack=e=>e.part===4?({36:'kick',38:'snare',42:'hat',49:'crash'}[e.n]):({5:'bass',6:'chord',7:'pad',8:'phrase'}[e.part]);
 export function fillUsesLegacy(custom,key){const e=entryOf(custom);return dedicatedFill(key)&&!own(e.sections,key)&&!own(notesOf(e),key)&&(Object.keys(e.sections.fill||{}).length>0||Object.keys(notesOf(e).fill||{}).length>0)}
@@ -86,7 +88,7 @@ const effectiveKey=(entry,key)=>fillUsesLegacy(entry,key)?'fill':key;
 function materializeFill(style,key,entry,variation=0){
  if(!fillUsesLegacy(entry,key))return entry;
  const notes={...notesOf(entry)};if(notes.fill)notes[key]=normalizeNoteTracks(notes.fill,style.beats*4);
- return withExtras({base:entry.base,sections:{...entry.sections,[key]:sectionGrid(style,'fill',fillDestination(key)??variation,entry,false)}},lengthsOf(entry),notes);
+ return withExtras({base:entry.base,sections:{...entry.sections,[key]:sectionGrid(style,'fill',fillDestination(key)??variation,entry,false)}},lengthsOf(entry),notes,audioOf(entry));
 }
 const probeChord={root:0,bass:0,intervals:[0,4,7]};
 export function factoryPatternEvents(style,step,variation,chord,section='main',custom={},sectionBar=0,phraseLength=defaultPhraseBars(section)){
@@ -125,18 +127,20 @@ export function sectionGrid(style,key,variation=0,custom={},includeNotes=true){
  for(const t of STYLE_TRACKS)if(own(overrides,t))grid[t]=[...overrides[t]];if(includeNotes)for(const [track,notes] of Object.entries(notesOf(entry)[resolved]||{}))grid[track]=[...new Set(notes.map(n=>n.step))].sort((a,b)=>a-b);
  return grid;
 }
-export function sectionIsCustom(custom,key){const e=entryOf(custom);return Object.keys(e.sections[key]||{}).length>0||Object.keys(notesOf(e)[key]||{}).length>0}
+export function sectionIsCustom(custom,key){const e=entryOf(custom);return Object.keys(e.sections[key]||{}).length>0||Object.keys(notesOf(e)[key]||{}).length>0||!!audioOf(e)[key]}
 function withSection(custom,style,key,tracks){
  const old=entryOf(custom[style.id]);if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,old))throw Error('Invalid style section');
  const sections={...old.sections,[key]:checkedTracks(tracks,STYLE_TRACKS,style.beats*4)};
- return {...custom,[style.id]:withExtras({base:cloneTracks(old.base),sections},lengthsOf(old),checkNoteLimit(notesOf(old)))};
+ return {...custom,[style.id]:withExtras({base:cloneTracks(old.base),sections},lengthsOf(old),checkNoteLimit(notesOf(old)),audioOf(old))};
 }
 export function toggleStyleStep(custom,style,key,track,step,variation=0){
  if(!STYLE_TRACKS.includes(track)||!Number.isInteger(step)||step<0||step>=style.beats*4)throw Error('Invalid style step');
  const old=materializeFill(style,key,entryOf(custom[style.id]),variation);if(own(notesOf(old)[key]||{},track))throw Error('Edit this track in the note editor');const steps=sectionGrid(style,key,variation,old)[track],next=steps.includes(step)?steps.filter(i=>i!==step):[...steps,step];
  return withSection({...custom,[style.id]:old},style,key,{...(old.sections[key]||{}),[track]:next});
 }
-function storeEntry(custom,style,entry,notes){const next={...custom},lengths=lengthsOf(entry);if(Object.keys(entry.base).length||Object.keys(entry.sections).length||Object.keys(lengths).length||Object.keys(notes).length)next[style.id]=withExtras({base:cloneTracks(entry.base),sections:{...entry.sections}},lengths,checkNoteLimit(notes));else delete next[style.id];return next}
+function storeEntry(custom,style,entry,notes,audio=audioOf(entry)){const next={...custom},lengths=lengthsOf(entry);if(Object.keys(entry.base).length||Object.keys(entry.sections).length||Object.keys(lengths).length||Object.keys(notes).length||Object.keys(audio).length)next[style.id]=withExtras({base:cloneTracks(entry.base),sections:{...entry.sections}},lengths,checkNoteLimit(notes),audio);else delete next[style.id];return next}
+export function styleAudioMapping(custom,key){return audioOf(entryOf(custom))[key]??null}
+export function setStyleAudioMapping(custom,style,key,mapping){const entry=entryOf(custom[style.id]);if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,entry))throw Error('Invalid Audio Style target bar');const audio={...audioOf(entry)};if(mapping===null)delete audio[key];else audio[key]=normalizeAudioStyle(mapping,style.beats);return storeEntry(custom,style,entry,notesOf(entry),audio)}
 export function styleNoteTrack(custom,key,track){const entry=entryOf(custom);return notesOf(entry)[effectiveKey(entry,key)]?.[track]??null}
 export function setStyleNoteTrack(custom,style,key,track,notes){
  const old=materializeFill(style,key,entryOf(custom[style.id]));if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,old)||!NOTE_TRACKS.includes(track))throw Error('Invalid style note track');
@@ -161,10 +165,10 @@ export function seedStyleNotes(custom,style,key,track,variation=0){
 }
 export function copyStyleSection(custom,style,source,target,variation=0){
  if(source===target)return custom;const old=entryOf(custom[style.id]),next=withSection(custom,style,target,sectionGrid(style,source,variation,old,false)),updated=entryOf(next[style.id]),notes={...notesOf(updated)},sourceNotes=notesOf(old)[effectiveKey(old,source)];
- if(sourceNotes)notes[target]=normalizeNoteTracks(sourceNotes,style.beats*4);else delete notes[target];return storeEntry(next,style,updated,notes)
+ if(sourceNotes)notes[target]=normalizeNoteTracks(sourceNotes,style.beats*4);else delete notes[target];const audio={...audioOf(updated)};if(audioOf(old)[source])audio[target]=normalizeAudioStyle(audioOf(old)[source],style.beats);else delete audio[target];return storeEntry(next,style,updated,notes,audio)
 }
 export function clearStyleSection(custom,style,key){const next=withSection(custom,style,key,Object.fromEntries(STYLE_TRACKS.map(t=>[t,[]]))),old=entryOf(next[style.id]),notes={...notesOf(old)};delete notes[key];return storeEntry(next,style,old,notes)}
-export function resetStyleSection(custom,style,key){const old=entryOf(custom[style.id]);if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,old))throw Error('Invalid style section');const sections={...old.sections},notes={...notesOf(old)};delete sections[key];delete notes[key];return storeEntry(custom,style,{...old,sections},notes)}
+export function resetStyleSection(custom,style,key){const old=entryOf(custom[style.id]);if(!validKey(key)||phraseBarIndex(key)>=phraseBars(key,old))throw Error('Invalid style section');const sections={...old.sections},notes={...notesOf(old)},audio={...audioOf(old)};delete sections[key];delete notes[key];delete audio[key];return storeEntry(custom,style,{...old,sections},notes,audio)}
 export function resetWholeStyle(custom,style){const next={...custom};delete next[style.id];return next}
 function editedTrackEvents(style,step,variation,chord,section,bar,track,phraseLength=defaultPhraseBars(section)){
  const out=[],isIntro=section.startsWith('intro'),isEnd=section.startsWith('ending'),type=Number(section.at(-1))||1;
