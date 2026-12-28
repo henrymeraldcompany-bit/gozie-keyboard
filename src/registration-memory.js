@@ -11,14 +11,17 @@ const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 const named=x=>{if(typeof x!=='string'||!x.trim()||x.length>40)throw Error('Enter a name from 1 to 40 characters');return x.trim()};
 const slotIndex=i=>{if(!integer(i,0,SLOT_COUNT-1))throw Error('Invalid registration slot');return i};
 const bankIndex=(m,i)=>{if(!integer(i,0,m.banks.length-1))throw Error('Invalid registration bank');return i};
-const blankBank=name=>({name,slots:Array(SLOT_COUNT).fill(null),sequence:[],cursor:-1,wrap:false});
+export const stableRegistrationId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
+export const registrationId=prefix=>prefix+'_'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2));
+const checkedId=(raw,prefix)=>{if(!Object.hasOwn(raw,'id'))return registrationId(prefix);if(!stableRegistrationId(raw.id))throw Error('Invalid registration identity');return raw.id};
+const blankBank=name=>({id:registrationId('bank'),name,slots:Array(SLOT_COUNT).fill(null),sequence:[],cursor:-1,wrap:false});
 export const defaultRegistrationMemory=()=>({banks:[blankBank('Bank 1')],activeBank:0,freeze:{enabled:false,categories:['mixer']}});
 export const currentBank=m=>m.banks[m.activeBank];
 function withBank(m,bank,i=m.activeBank){const banks=[...m.banks];banks[bankIndex(m,i)]=bank;return {...m,banks}}
 export function legacyRegistrations(memory){const result=memory.banks[0].slots.map(s=>s?clone(s.setup):null);while(result.length&&result.at(-1)==null)result.pop();return result}
 export function migrateLegacyRegistrations(registrations,prior=defaultRegistrationMemory()){
  if(!Array.isArray(registrations)||registrations.length>SLOT_COUNT)throw Error('Invalid registrations');
- const base=prior.banks[0],bank={...base,slots:Array.from({length:SLOT_COUNT},(_,i)=>registrations[i]==null?null:{name:'Registration '+(i+1),setup:clone(registrations[i])}),sequence:[],cursor:-1};
+ const base=prior.banks[0],bank={...base,id:base.id??registrationId('bank'),slots:Array.from({length:SLOT_COUNT},(_,i)=>registrations[i]==null?null:{id:registrationId('slot'),name:'Registration '+(i+1),setup:clone(registrations[i])}),sequence:[],cursor:-1};
  return withBank(prior,bank,0);
 }
 export function validateRegistrationMemory(raw,validateSetup=clone){
@@ -26,13 +29,21 @@ export function validateRegistrationMemory(raw,validateSetup=clone){
  const categories=[...new Set(raw.freeze.categories)];if(categories.length>FREEZE_CATEGORIES.length||categories.some(x=>!FREEZE_CATEGORIES.some(([id])=>id===x)))throw Error('Invalid freeze categories');
  const banks=raw.banks.map(b=>{
   if(!object(b)||!Array.isArray(b.slots)||b.slots.length!==SLOT_COUNT||!Array.isArray(b.sequence)||b.sequence.length>SEQUENCE_LIMIT||!integer(b.cursor,-1,b.sequence.length-1)||typeof b.wrap!=='boolean')throw Error('Invalid registration bank');
-  const slots=b.slots.map(s=>{if(s==null)return null;if(!object(s)||!object(s.setup))throw Error('Invalid registration slot');return {name:named(s.name),setup:validateSetup(s.setup)}});
+  const slots=b.slots.map(s=>{if(s==null)return null;if(!object(s)||!object(s.setup))throw Error('Invalid registration slot');return {id:checkedId(s,'slot'),name:named(s.name),setup:validateSetup(s.setup)}});
   if(b.sequence.some(i=>!integer(i,0,SLOT_COUNT-1)||!slots[i]))throw Error('Invalid registration sequence');
-  return {name:named(b.name),slots,sequence:[...b.sequence],cursor:b.cursor,wrap:b.wrap};
+  return {id:checkedId(b,'bank'),name:named(b.name),slots,sequence:[...b.sequence],cursor:b.cursor,wrap:b.wrap};
  });
- if(new Set(banks.map(b=>b.name.toLowerCase())).size!==banks.length)throw Error('Registration bank names must be unique');
+ if(new Set(banks.map(b=>b.name.toLowerCase())).size!==banks.length)throw Error('Registration bank names must be unique');const ids=banks.flatMap(b=>[b.id,...b.slots.filter(Boolean).map(s=>s.id)]);if(new Set(ids).size!==ids.length)throw Error('Registration identities must be unique');
  return {banks,activeBank:raw.activeBank,freeze:{enabled:raw.freeze.enabled,categories}};
 }
+export function registrationReference(memory,bank,slot){const b=memory.banks[bank],s=b?.slots[slot];return b&&s?{bankId:b.id,slotId:s.id}:null}
+export function resolveRegistrationReference(memory,ref){
+ if(!ref||!stableRegistrationId(ref.bankId)||!stableRegistrationId(ref.slotId))return {status:'invalid'};
+ const bankIndex=memory.banks.findIndex(b=>b.id===ref.bankId);if(bankIndex<0)return {status:'missing-bank'};
+ const bank=memory.banks[bankIndex],slotIndex=bank.slots.findIndex(s=>s?.id===ref.slotId);if(slotIndex<0)return {status:'missing-slot',bank,bankIndex};
+ return {status:'ready',bank,slot:bank.slots[slotIndex],bankIndex,slotIndex}
+}
+export function registrationReferences(memory){return memory.banks.flatMap((bank,bankIndex)=>bank.slots.flatMap((slot,slotIndex)=>slot?[{ref:{bankId:bank.id,slotId:slot.id},bank,slot,bankIndex,slotIndex}]:[]))}
 export function selectBank(m,i){return {...m,activeBank:bankIndex(m,i)}}
 export function addBank(m){
  if(m.banks.length>=BANK_LIMIT)throw Error('Eight banks maximum');
@@ -49,7 +60,7 @@ export function deleteBank(m){
 }
 export function saveSlot(m,i,setup,name){
  i=slotIndex(i);if(!object(setup))throw Error('Invalid registration setup');
- const b=currentBank(m),slots=[...b.slots];slots[i]={name:named(name??slots[i]?.name??'Registration '+(i+1)),setup:clone(setup)};
+ const b=currentBank(m),slots=[...b.slots];slots[i]={id:slots[i]?.id??registrationId('slot'),name:named(name??slots[i]?.name??'Registration '+(i+1)),setup:clone(setup)};
  return withBank(m,{...b,slots});
 }
 export function renameSlot(m,i,name){

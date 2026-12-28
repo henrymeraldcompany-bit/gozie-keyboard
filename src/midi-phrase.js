@@ -1,9 +1,9 @@
 // Import only explicitly provided Standard MIDI note events. No URL access,
 // accompaniment inference, missing note reconstruction, or bundled music.
-import {parseMIDI} from './sequencer.js?v=33';
-import {CHORD_TYPES,makeChord} from './music.js?v=33';
-import {NOTE_TRACKS,NOTE_TRACK_BASE,MAX_TRACK_NOTES,normalizeStyleNote,styleNotePitch} from './style-notes.js?v=33';
-import {padPitch} from './pads.js?v=33';
+import {parseMIDI} from './sequencer.js?v=34';
+import {CHORD_TYPES,makeChord} from './music.js?v=34';
+import {NOTE_TRACKS,NOTE_TRACK_BASE,MAX_TRACK_NOTES,normalizeStyleNote,styleNotePitch} from './style-notes.js?v=34';
+import {padPitch} from './pads.js?v=34';
 export const MAX_PHRASE_FILE=3000000,MAX_SOURCE_GROUPS=256;
 export const STYLE_IMPORT_MODES=[['fixed','Fixed MIDI pitches'],['degree','Chord degree · exact chord tones only'],['mixed','Chord degree + explicit fixed fallback']];
 export const PAD_IMPORT_MODES=[['fixed','Fixed MIDI pitches'],['chord','Chord degree · exact chord tones only'],['drum','GM percussion notes']];

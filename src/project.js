@@ -1,20 +1,21 @@
-import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=33';
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=33';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=33';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=33';
-import {normalizeLoopChord} from './chord-loop.js?v=33';
-import {normalizePads} from './pads.js?v=33';
-import {normalizeDrumSetup} from './drums.js?v=33';
-import {normalizeCustomStyles} from './style-creator.js?v=33';
-import {normalizeMidiPrefs} from './midi-routing.js?v=33';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=33';
-import {normalizeVocalPrefs} from './vocal.js?v=33';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=33';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=33';
-import {normalizeDeckPrefs} from './audio-decks.js?v=33';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=33';
-import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=33';
-import {resolveExpression} from './performance-expression.js?v=33';
+import {defaultSetlists,normalizeSetlists} from './setlists.js?v=34';
+import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=34';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=34';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=34';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=34';
+import {normalizeLoopChord} from './chord-loop.js?v=34';
+import {normalizePads} from './pads.js?v=34';
+import {normalizeDrumSetup} from './drums.js?v=34';
+import {normalizeCustomStyles} from './style-creator.js?v=34';
+import {normalizeMidiPrefs} from './midi-routing.js?v=34';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=34';
+import {normalizeVocalPrefs} from './vocal.js?v=34';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=34';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=34';
+import {normalizeDeckPrefs} from './audio-decks.js?v=34';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=34';
+import {resolveCompressor,resolveMasterFX} from './dynamics-insert.js?v=34';
+import {resolveExpression} from './performance-expression.js?v=34';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -37,7 +38,7 @@ function setup(x,priorBank=[],priorPads,priorDrums,priorCustom={},priorMidi,prio
 }
 function recordings(v){return arr(v,20,'recordings').map(s=>{require(object(s)&&num(s.tempo,20,300),'recording');return {name:name(s.name,100),tempo:s.tempo,events:arr(s.events,20000,'recorded notes').map(e=>{require(object(e)&&num(e.start,0,86400)&&num(e.duration,.001,86400)&&int(e.note,0,127)&&num(e.velocity,0,1)&&int(e.channel,0,15)&&int(e.part??e.channel,0,9),'recorded note');return {start:e.start,duration:e.duration,note:e.note,velocity:e.velocity,channel:e.channel,part:e.part??e.channel}})}})}
 function sequence(v){require(object(v),'sequencer');const strict=s=>{require(object(s)&&Array.isArray(s.tempos)&&s.tempos.every(t=>object(t)&&int(t.tick,0,MAX_TICK)&&int(t.us,100000,6000000)),'tempo map');return sanitizeSong(s)};return {song:strict(v.song),library:arr(v.library,8,'sequence library').map(strict)}}
-export function emptyProject(){return {version:2,settings:{...defaultState(),patchBank:[]},registrations:[],userStyles:[],songs:[],chordBanks:[],playlist:[],sequencer:{song:newSong(),library:[]}}}
+export function emptyProject(){return {version:2,settings:{...defaultState(),patchBank:[]},registrations:[],userStyles:[],songs:[],chordBanks:[],playlist:[],setlists:defaultSetlists(),sequencer:{song:newSong(),library:[]}}}
 export function validateProject(raw,existing=emptyProject()){
  require(object(raw)&&(raw.version===1||raw.version===2),'project version');require(object(raw.settings),'settings');
  const current=raw.version===1?existing:emptyProject();
@@ -50,7 +51,7 @@ export function validateProject(raw,existing=emptyProject()){
   registrationMemory=migrateLegacyRegistrations(legacy,raw.version===1?priorMemory:defaultRegistrationMemory());
  }else {require(raw.version===1,'registrations');registrationMemory=copy(priorMemory)}
  const settings=setup(raw.settings,current.settings.patchBank,current.settings.pads,current.settings.drumKit,current.settings.custom,current.settings.midiPrefs,current.settings.vocalPrefs,current.settings.scaleBank,current.settings.deckPrefs,current.settings.otsOverrides);settings.sampleBank=normalizeSampleBank(own(raw.settings,'sampleBank')?raw.settings.sampleBank:raw.version===1?(current.settings.sampleBank||[]):[]);
- return {version:2,settings,registrationMemory,registrations:legacyRegistrations(registrationMemory),userStyles:normalizeUserStyles(own(raw,'userStyles')?raw.userStyles:raw.version===1?(current.userStyles||[]):[],STYLES),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
+ return {version:2,settings,registrationMemory,registrations:legacyRegistrations(registrationMemory),setlists:normalizeSetlists(own(raw,'setlists')?raw.setlists:raw.version===1?(current.setlists||defaultSetlists()):defaultSetlists()),userStyles:normalizeUserStyles(own(raw,'userStyles')?raw.userStyles:raw.version===1?(current.userStyles||[]):[],STYLES),songs:field('songs',recordings),chordBanks:field('chordBanks',v=>arr(v,8,'chord banks').map(c=>c==null?null:chords(c))),playlist:field('playlist',v=>arr(v,50,'playlist').map(p=>{require(object(p),'playlist entry');return {name:name(p.name,60),setup:setup(p.setup)}})),sequencer:field('sequencer',sequence)};
 }
 const JOURNAL='gozie-workspace-v2',DB='gozie-keyboard-projects',KEY='workspace';
 const getLocal=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
