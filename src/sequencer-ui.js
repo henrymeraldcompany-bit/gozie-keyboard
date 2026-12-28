@@ -1,10 +1,10 @@
-import {VOICES,noteName,clamp} from './music.js?v=26';
-import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=26';
-import {renderSequenceWAV} from './wav.js?v=26';
-import {DRUM_KITS,drumName} from './drums.js?v=26';
-import {meterBar,normalizeCues,scoreChannel} from './score.js?v=26';
-import {renderScorePanel,updateScorePanel} from './score-ui.js?v=26';
-import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=26';
+import {VOICES,noteName,clamp} from './music.js?v=27';
+import {PPQ,MAX_NOTES,MAX_TICK,newSong,sanitizeSong,parseMIDI,writeMIDI,normalizedTempos,tempoTimeline,tickToSeconds,secondsToTick,songDuration,quantize,gmVoice,fromQuickRecording} from './sequencer.js?v=27';
+import {renderSequenceWAV} from './wav.js?v=27';
+import {DRUM_KITS,drumName} from './drums.js?v=27';
+import {meterBar,normalizeCues,scoreChannel} from './score.js?v=27';
+import {renderScorePanel,updateScorePanel} from './score-ui.js?v=27';
+import {COMPRESSOR_PARAMS,resolveCompressor} from './dynamics-insert.js?v=27';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opts=(items,value)=>items.map(([k,label])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
 const button=(text,id,active=false,extra='')=>'<button data-seq="'+id+'" class="'+(active?'active':'')+'" '+extra+'>'+text+'</button>';

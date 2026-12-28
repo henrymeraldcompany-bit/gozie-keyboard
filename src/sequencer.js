@@ -1,7 +1,7 @@
-import {resolveCompressor} from './dynamics-insert.js?v=26';
-import {VOICES} from './music.js?v=26';
-import {clamp,vlq} from './music.js?v=26';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=26';
+import {resolveCompressor} from './dynamics-insert.js?v=27';
+import {VOICES} from './music.js?v=27';
+import {clamp,vlq} from './music.js?v=27';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=27';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
