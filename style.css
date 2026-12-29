@@ -181,3 +181,6 @@ body.stage-mode #stage{background:#17483f;color:#a2fff0}
 .style-sample-deps ul{padding-left:20px;margin:5px 0}.style-sample-deps li{margin:4px 0;line-height:1.35;overflow-wrap:anywhere}.style-sample-deps p{margin:5px 0}
 
 .touch-feedback{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font-size:11px}.touch-feedback output{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}
+
+/* Optional computer-key labels stay inside the existing physical keybed. */
+.pc-help #pcShortcutMap{flex-wrap:wrap;gap:4px;margin-top:8px}.pc-help kbd{font:inherit;font-weight:700;color:var(--gold);padding-right:2px}.key[data-pc-shortcut]::before{content:attr(data-pc-shortcut);position:absolute;left:50%;bottom:23%;transform:translateX(-50%);font-size:clamp(7px,1vw,11px);font-weight:800;line-height:1;color:#274254;pointer-events:none}.key.black[data-pc-shortcut]::before{bottom:13%;color:#bcf7ed}.key:focus-visible{outline:3px solid #f5c25e;outline-offset:-3px}

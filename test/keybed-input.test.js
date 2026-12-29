@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {keyDepth,pointerVelocity,normalizeKeyTouchMode,normalizeKeyTouchCurve,normalizeKeyFixedVelocity,eligibleColdStrike,coldStrikeDuration,COLD_STRIKE_LIMIT_MS} from '../src/keybed-input.js';
+import {keyDepth,pointerVelocity,normalizeKeyTouchMode,normalizeKeyTouchCurve,normalizeKeyFixedVelocity,eligibleColdStrike,coldStrikeDuration,COLD_STRIKE_LIMIT_MS,PC_KEY_CHARS,pcKeyAnchor,pcNoteForKey,keyboardInputId,keyNavTarget} from '../src/keybed-input.js';
 import {defaultState} from '../src/music.js';
 import {emptyProject,validateProject} from '../src/project.js';
 import {registrationRecall} from '../src/registration-memory.js';
@@ -26,4 +26,17 @@ test('touch calibration preserves exact balanced mapping, supports quiet range a
 test('calibration is durable, registration-scoped and safely migrated without changing legacy touch sound',()=>{
  const p=emptyProject();assert.equal(p.settings.keyTouchCurve,'balanced');assert.equal(p.settings.keyFixedVelocity,84);p.settings.keyTouchCurve='wide';p.settings.keyFixedVelocity=57;assert.equal(validateProject(p).settings.keyTouchCurve,'wide');assert.equal(validateProject(p).settings.keyFixedVelocity,57);delete p.settings.keyTouchCurve;delete p.settings.keyFixedVelocity;assert.equal(validateProject(p).settings.keyTouchCurve,'balanced');assert.equal(validateProject(p).settings.keyFixedVelocity,84);
  const cur={...defaultState(),keyTouchCurve:'firm',keyFixedVelocity:61},saved={...defaultState(),keyTouchCurve:'light',keyFixedVelocity:75};let result=registrationRecall(cur,saved,{enabled:true,categories:['keyboard']});assert.equal(result.keyTouchCurve,'firm');assert.equal(result.keyFixedVelocity,61);result=registrationRecall(cur,saved,{enabled:true,categories:['voices']});assert.equal(result.keyTouchCurve,'light');assert.equal(result.keyFixedVelocity,75);result=registrationRecall(cur,saved,{enabled:false,categories:[]});assert.equal(result.keyTouchCurve,'light');assert.equal(result.keyFixedVelocity,75);
+});
+
+test('original computer keyboard notes and every valid visible range have deterministic full chromatic shortcuts',()=>{
+ assert.equal(pcKeyAnchor(false,84,24),60);assert.equal(pcNoteForKey('A'),60);assert.equal(pcNoteForKey('W'),61);assert.equal(pcNoteForKey(';'),60+PC_KEY_CHARS.length-1);assert.equal(pcNoteForKey(''),null);assert.equal(pcNoteForKey('Space'),null);assert.equal(pcNoteForKey('q'),null);
+ for(const count of [24,36,61,76,88])for(let start=21;start+count<=109;start++){
+  const a=pcKeyAnchor(true,start,count);assert(a>=start&&a+PC_KEY_CHARS.length<=start+count);
+  assert.deepEqual([...PC_KEY_CHARS].map(c=>pcNoteForKey(c,a)),Array.from({length:PC_KEY_CHARS.length},(_,i)=>a+i));
+ }
+ assert.equal(pcKeyAnchor(true,48,24),48);assert.equal(pcKeyAnchor(true,49,24),49);assert.equal(pcKeyAnchor(true,54,24),60);
+});
+test('accessible keyboard navigation is chromatic and bounded; keyboard input IDs distinguish independent presses',()=>{
+ assert.equal(keyNavTarget('ArrowRight',60,48,24),61);assert.equal(keyNavTarget('ArrowLeft',60,48,24),59);assert.equal(keyNavTarget('ArrowDown',48,48,24),48);assert.equal(keyNavTarget('ArrowUp',71,48,24),71);assert.equal(keyNavTarget('Home',60,48,24),48);assert.equal(keyNavTarget('End',60,48,24),71);assert.equal(keyNavTarget('Tab',60,48,24),null);
+ assert.equal(keyboardInputId('pc','KeyA','a'),keyboardInputId('pc','KeyA','A'));assert.equal(keyboardInputId('pc','','A'),keyboardInputId('pc','','a'));assert.notEqual(keyboardInputId('pc','Space',' '),keyboardInputId('accessible','Space',' '));
 });

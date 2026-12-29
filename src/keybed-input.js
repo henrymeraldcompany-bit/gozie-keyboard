@@ -22,3 +22,27 @@ export function eligibleColdStrike(strike,{serial,now,hidden=false,epoch,ordinar
  return !!(ordinary&&!hidden&&strike?.releasedAt!=null&&!strike.cancelled&&strike.serial===serial&&strike.epoch===epoch&&now-strike.downAt<=COLD_STRIKE_LIMIT_MS&&now>=strike.releasedAt);
 }
 export const coldStrikeDuration=strike=>Math.max(.045,Math.min(.105,(strike.releasedAt-strike.downAt)/1000));
+
+// Keep the original character mapping by default; compact ranges can opt
+// into a fully visible chromatic window. No musical material is generated.
+export const PC_KEY_CHARS='awsedftgyhujkolp;';
+export function pcKeyAnchor(follow,start,count){
+ if(!follow)return 60;
+ const first=Math.max(21,Math.min(109-PC_KEY_CHARS.length,Math.round(Number(start)||48))),size=Math.max(PC_KEY_CHARS.length,Math.min(109-first,Math.round(Number(count)||36)));
+ const c=Math.ceil(first/12)*12;
+ return c+PC_KEY_CHARS.length<=first+size?c:first;
+}
+export function pcNoteForKey(key,anchor=60){
+ const value=String(key??'').toLowerCase(),index=value.length===1?PC_KEY_CHARS.indexOf(value):-1;
+ return index>=0&&Number.isInteger(anchor)&&anchor>=0&&anchor+index<=127?anchor+index:null;
+}
+export const keyboardInputId=(prefix,code,key)=>prefix+':'+(code||String(key||'').toLowerCase());
+export function keyNavTarget(key,n,start,count){
+ if(!Number.isInteger(n)||!Number.isInteger(start)||!Number.isInteger(count)||count<1)return null;
+ const end=start+count-1;
+ if(key==='ArrowLeft'||key==='ArrowDown')return Math.max(start,n-1);
+ if(key==='ArrowRight'||key==='ArrowUp')return Math.min(end,n+1);
+ if(key==='Home')return start;
+ if(key==='End')return end;
+ return null;
+}
