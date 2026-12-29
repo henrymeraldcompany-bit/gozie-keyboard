@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DynamicsInsert,resolveCompressor,defaultCompressor,resolveMasterFX,defaultMasterFX,automaticMakeupCompensation,createMasterBus,updateMasterBus} from '../src/dynamics-insert.js';
+import {DynamicsInsert,resolveCompressor,defaultCompressor,resolveMasterFX,defaultMasterFX,automaticMakeupCompensation,createMasterBus,updateMasterBus,ModulationInsert,resolveModInsert,defaultModInsert,modDelayParameters} from '../src/dynamics-insert.js';
 import {emptyProject,validateProject} from '../src/project.js';
 import {registrationRecall} from '../src/registration-memory.js';
 import {newSong,sanitizeSong} from '../src/sequencer.js';
@@ -8,7 +8,7 @@ function mock(){
  let compressors=0;
  const param=value=>({value,cancelScheduledValues(){},setValueAtTime(v){this.value=v},setTargetAtTime(v){this.value=v}});
  const node=kind=>({kind,edges:[],gain:param(1),frequency:param(350),Q:param(1),connect(n){this.edges.push(n);return n},disconnect(n){this.edges=this.edges.filter(x=>x!==n)}});
- const ctx={currentTime:0,createGain:()=>node('gain'),createBiquadFilter:()=>node('eq'),createDynamicsCompressor:()=>{compressors++;return {...node('compressor'),threshold:param(-24),ratio:param(4),attack:param(.003),release:param(.25),knee:param(30),reduction:-8}}};return {ctx,compressors:()=>compressors}
+ const ctx={currentTime:0,createGain:()=>node('gain'),createDelay:()=>({...node('delay'),delayTime:param(0)}),createOscillator:()=>({...node('osc'),start(){this.started=true},stop(){this.stopped=true}}),createBiquadFilter:()=>node('eq'),createDynamicsCompressor:()=>{compressors++;return {...node('compressor'),threshold:param(-24),ratio:param(4),attack:param(.003),release:param(.25),knee:param(30),reduction:-8}}};return {ctx,compressors:()=>compressors}
 }
 test('compressor values are bounded and bypass remains neutral for prior projects',()=>{
  assert.deepEqual(resolveCompressor(),defaultCompressor());assert.deepEqual(resolveMasterFX(),defaultMasterFX());
@@ -33,3 +33,14 @@ test('project and registration mixer freeze, sequence snapshots survive with ind
 });
 
 test('legacy automatic makeup normalization follows the hard-knee full-scale ratio and neutral controls',()=>{assert.equal(automaticMakeupCompensation({ratio:1,threshold:-50}),1);assert.equal(automaticMakeupCompensation({threshold:0,ratio:20}),1);assert(Math.abs(automaticMakeupCompensation({threshold:-50,ratio:20,knee:0})-10**(-47.5*.6/20))<1e-9);assert(automaticMakeupCompensation({threshold:-50,ratio:20,knee:20})>automaticMakeupCompensation({threshold:-50,ratio:20,knee:0}));for(const threshold of [-60,-24,-5,0])for(const knee of [0,8,40])assert(Number.isFinite(automaticMakeupCompensation({threshold,knee,ratio:10}))) });
+
+test('modulation modes are bounded, lazy, independent and rebuild without buffered tails',()=>{
+ assert.deepEqual(resolveModInsert(),defaultModInsert());assert.deepEqual(resolveModInsert({mode:'arbitrary',rate:99,depth:-2,mix:NaN}),{mode:'off',rate:5,depth:0,mix:.4});
+ assert.deepEqual(modDelayParameters({mode:'chorus',depth:1}),{base:.018,depth:.006});assert.deepEqual(modDelayParameters({mode:'flanger',depth:1}),{base:.005,depth:.004});
+ const {ctx}=mock(),input=ctx.createGain(),out=ctx.createGain(),a=new ModulationInsert(ctx,input,out),b=new ModulationInsert(ctx,ctx.createGain(),out);a.update();b.update({mode:'chorus',mix:0});assert.equal(a.wet,null);assert.equal(b.wet,null);assert.equal(a.dry.gain.value,1);
+ a.update({mode:'chorus',rate:2,depth:1,mix:.4},true);assert.equal(a.dry.gain.value,.6);assert.equal(a.wet.wet.gain.value,.4);assert.equal(a.wet.delay.delayTime.value,.018);assert.equal(a.wet.depth.gain.value,.006);assert(a.wet.lfo.started);const old=a.wet;a.clearTail();assert(old.lfo.stopped);assert.notEqual(a.wet,old);assert(!input.edges.includes(old.delay));assert.equal(a.prefs.mode,'chorus');
+ const active=a.wet;a.update({mode:'off'},true);assert(active.lfo.stopped);assert.equal(a.wet,null);assert.equal(a.dry.gain.value,1);assert.equal(b.wet,null);
+});
+test('modulation preferences survive project, sequence, snapshots and mixer Freeze',()=>{
+ const p=emptyProject();p.settings.parts[0].modInsert={mode:'chorus',rate:3,depth:.7,mix:.5};p.registrations=[p.settings];p.sequencer.song.tracks[14].modInsert={mode:'flanger',rate:.8,depth:.3,mix:.8};const restored=validateProject(JSON.parse(JSON.stringify(p)));assert.deepEqual(restored.settings.parts[0].modInsert,p.settings.parts[0].modInsert);assert.deepEqual(restored.registrations[0].parts[0].modInsert,p.settings.parts[0].modInsert);assert.deepEqual(restored.sequencer.song.tracks[14].modInsert,p.sequencer.song.tracks[14].modInsert);assert.equal(registrationRecall(emptyProject().settings,restored.settings,{enabled:true,categories:['mixer']}).parts[0].modInsert,undefined);
+});

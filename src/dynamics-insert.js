@@ -53,3 +53,22 @@ export class DynamicsInsert{
 }
 export function createMasterBus(ctx,target){const input=ctx.createGain(),eq=createThreeBandEQ(ctx,input),insert=new DynamicsInsert(ctx,eq.high,target);return {input,eq,insert}}
 export function updateMasterBus(bus,raw,t,immediate=false){const p=resolveMasterFX(raw);for(const k of Object.keys(MASTER_EQ_PARAMS))setParam(bus.eq[k].gain,p.eq[k],t,immediate);bus.insert.update(p.compressor,immediate)}
+
+// Bounded mono modulated-delay insert; dry remains a direct zero-lookahead
+// path. No feedback or OEM signal/impulse assets. Wet nodes exist only while
+// enabled (or during the brief smooth bypass transition).
+export const MOD_INSERT_MODES=[['off','Bypass'],['chorus','Chorus'],['flanger','Flanger']];
+export const MOD_INSERT_PARAMS={rate:[.1,5,.1,'Modulation rate (Hz)'],depth:[0,1,.05,'Modulation depth'],mix:[0,1,.05,'Wet mix']};
+export const defaultModInsert=()=>({mode:'off',rate:1,depth:.5,mix:.4});
+export function resolveModInsert(raw){const d=defaultModInsert(),out={mode:MOD_INSERT_MODES.some(([k])=>k===raw?.mode)?raw.mode:d.mode};for(const [k,range] of Object.entries(MOD_INSERT_PARAMS))out[k]=bounded(raw?.[k],d[k],range);return out}
+export function modDelayParameters(raw){const p=resolveModInsert(raw);return {base:p.mode==='flanger'?.005:.018,depth:(p.mode==='flanger'?.004:.006)*p.depth}}
+export class ModulationInsert{
+ constructor(ctx,input,output,{setTimer=(f,ms)=>setTimeout(f,ms),clearTimer=id=>clearTimeout(id)}={}){Object.assign(this,{ctx,input,output,setTimer,clearTimer});this.dry=ctx.createGain();this.dry.channelCount=1;this.dry.channelCountMode='explicit';this.dry.gain.value=1;input.connect(this.dry).connect(output);this.wet=null;this.timer=null;this.prefs=defaultModInsert();this.signature=''}
+ createWet(){const c=this.ctx,delay=c.createDelay(.04),lfo=c.createOscillator(),depth=c.createGain(),wet=c.createGain();delay.channelCount=1;delay.channelCountMode='explicit';wet.channelCount=1;wet.channelCountMode='explicit';wet.gain.value=0;lfo.type='sine';lfo.connect(depth).connect(delay.delayTime);this.input.connect(delay).connect(wet).connect(this.output);lfo.start(c.currentTime);this.wet={delay,lfo,depth,wet}}
+ disconnectWet(){if(this.timer!==null){this.clearTimer(this.timer);this.timer=null}if(!this.wet)return;const {delay,lfo,depth,wet}=this.wet;this.wet=null;try{this.input.disconnect(delay)}catch{}for(const n of [delay,lfo,depth,wet])try{n.disconnect()}catch{}try{lfo.stop()}catch{}}
+ update(raw,immediate=false){const p=resolveModInsert(raw),sig=JSON.stringify(p);if(sig===this.signature&&!immediate)return;this.signature=sig;this.prefs=p;const t=this.ctx.currentTime,active=p.mode!=='off'&&p.mix>0;
+  if(!active){setParam(this.dry.gain,1,t,immediate,.005);if(this.wet){setParam(this.wet.wet.gain,0,t,immediate,.005);if(immediate)this.disconnectWet();else if(this.timer===null)this.timer=this.setTimer(()=>{this.timer=null;if(this.prefs.mode==='off'||this.prefs.mix===0)this.disconnectWet()},45)}return}
+  if(this.timer!==null){this.clearTimer(this.timer);this.timer=null}const fresh=!this.wet;if(fresh)this.createWet();const a=modDelayParameters(p),w=this.wet;setParam(w.delay.delayTime,a.base,t,immediate||fresh);setParam(w.depth.gain,a.depth,t,immediate||fresh);setParam(w.lfo.frequency,p.rate,t,immediate||fresh);setParam(this.dry.gain,1-p.mix,t,immediate,.005);setParam(w.wet.gain,p.mix,t,immediate,.005);
+ }
+ clearTail(){this.disconnectWet();this.signature='';this.update(this.prefs,true)}
+}

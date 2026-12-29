@@ -1,10 +1,10 @@
-import {staffClef,staffZoom} from './staff-score.js?v=64';
-import {normalizeMultisample} from './multisample.js?v=64';
-import {normalizeSampleMapping} from './sample-instruments.js?v=64';
-import {resolveCompressor} from './dynamics-insert.js?v=64';
-import {VOICES} from './music.js?v=64';
-import {clamp,vlq} from './music.js?v=64';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=64';
+import {staffClef,staffZoom} from './staff-score.js?v=65';
+import {normalizeMultisample} from './multisample.js?v=65';
+import {normalizeSampleMapping} from './sample-instruments.js?v=65';
+import {resolveCompressor,resolveModInsert} from './dynamics-insert.js?v=65';
+import {VOICES} from './music.js?v=65';
+import {clamp,vlq} from './music.js?v=65';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=65';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>({4:3,24:9,33:12,68:44,71:43})[p]??[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
@@ -30,7 +30,7 @@ export function songDuration(song){const notes=song.events.reduce((n,e)=>Math.ma
 export function sanitizeSong(input){
  if(!input||typeof input.name!=='string'||!Array.isArray(input.events)||input.events.length>MAX_NOTES||!Array.isArray(input.tempos)||input.tempos.length>2048||!Array.isArray(input.tracks)||input.tracks.length!==16)throw Error('Invalid song project');
  const s=newSong(input.name.trim().slice(0,80)||'Untitled song');s.tempos=normalizedTempos(input.tempos);s.meters=normalizeMeters(input.meters);s.cues=normalizeCues(input.cues);s.scoreChannel=scoreChannel(input.scoreChannel);s.scoreMode=input.scoreMode==='score'?'score':'editor';s.scoreNotation=input.scoreNotation==='staff'?'staff':'roll';s.scoreClef=staffClef(input.scoreClef);s.scoreZoom=staffZoom(input.scoreZoom);
- s.tracks=input.tracks.map((t,i)=>{if(!t||!isInt(t.program,0,127)||!isInt(t.voice,0,VOICES.length-1)||!finite(t.volume)||!finite(t.pan))throw Error('Invalid track');if(t.sample&&t.multisample)throw Error('Conflicting track sample modes');return {...makeTrack(i,t.program),name:typeof t.name==='string'?t.name.slice(0,40):'Channel '+(i+1),voice:t.voice,override:!!t.override,volume:clamp(t.volume,0,1),pan:clamp(t.pan,-1,1),muted:!!t.muted,solo:!!t.solo,...(Object.hasOwn(t,'compressor')?{compressor:resolveCompressor(t.compressor)}:{}),...(i!==9&&t.override&&Object.hasOwn(t,'sample')?{sample:normalizeSampleMapping(t.sample)}:{}),...(i!==9&&t.override&&Object.hasOwn(t,'multisample')?{multisample:normalizeMultisample(t.multisample)}:{})}});
+ s.tracks=input.tracks.map((t,i)=>{if(!t||!isInt(t.program,0,127)||!isInt(t.voice,0,VOICES.length-1)||!finite(t.volume)||!finite(t.pan))throw Error('Invalid track');if(t.sample&&t.multisample)throw Error('Conflicting track sample modes');return {...makeTrack(i,t.program),name:typeof t.name==='string'?t.name.slice(0,40):'Channel '+(i+1),voice:t.voice,override:!!t.override,volume:clamp(t.volume,0,1),pan:clamp(t.pan,-1,1),muted:!!t.muted,solo:!!t.solo,...(Object.hasOwn(t,'compressor')?{compressor:resolveCompressor(t.compressor)}:{}),...(Object.hasOwn(t,'modInsert')?{modInsert:resolveModInsert(t.modInsert)}:{}),...(i!==9&&t.override&&Object.hasOwn(t,'sample')?{sample:normalizeSampleMapping(t.sample)}:{}),...(i!==9&&t.override&&Object.hasOwn(t,'multisample')?{multisample:normalizeMultisample(t.multisample)}:{})}});
  s.events=input.events.map((e,i)=>{if(!e||!isInt(e.tick,0,MAX_TICK)||!isInt(e.length,1,MAX_TICK)||e.tick+e.length>MAX_TICK||!isInt(e.note,0,127)||!isInt(e.velocity,1,127)||!isInt(e.channel,0,15))throw Error('Invalid note');return {id:i+1,tick:e.tick,length:e.length,note:e.note,velocity:e.velocity,channel:e.channel,program:isInt(e.program,0,127)?e.program:s.tracks[e.channel].program}});
  return s;
 }

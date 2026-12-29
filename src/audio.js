@@ -1,16 +1,16 @@
-import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=64';
-import {createOutputGuard} from './output-guard.js?v=64';
-import {instrumentProfile} from './expressive-instruments.js?v=64';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=64';
-import {resolveMultisample} from './multisample.js?v=64';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=64';
-import {VOICES,clamp} from './music.js?v=64';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=64';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=64';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=64';
-import {tunedFrequency} from './scale-tuning.js?v=64';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=64';
-import {resolveExpression,expressionSignal,expressiveCutoff,expressiveVelocity} from './performance-expression.js?v=64';
+import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=65';
+import {createOutputGuard} from './output-guard.js?v=65';
+import {instrumentProfile} from './expressive-instruments.js?v=65';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=65';
+import {resolveMultisample} from './multisample.js?v=65';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=65';
+import {VOICES,clamp} from './music.js?v=65';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=65';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=65';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=65';
+import {tunedFrequency} from './scale-tuning.js?v=65';
+import {DynamicsInsert,ModulationInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=65';
+import {resolveExpression,expressionSignal,expressiveCutoff,expressiveVelocity} from './performance-expression.js?v=65';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.sustainedWaves=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){
@@ -23,7 +23,7 @@ export class Synth{
    else{this.masterBuses=[createMasterBus(c,this.liveFinal),createMasterBus(c,this.captureFinal)];this.liveMix=this.masterBuses[0].input;this.captureMix=this.masterBuses[1].input;this.limiter.connect(this.liveMix);this.limiter.connect(this.captureMix)}
    this.reverb=c.createConvolver();const len=c.sampleRate*1.7,buffer=c.createBuffer(2,len,c.sampleRate);for(let k=0;k<2;k++){let d=buffer.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.7)*.4}this.reverb.buffer=buffer;this.wet=c.createGain();this.reverb.connect(this.wet).connect(this.master);
    this.delay=c.createDelay(1);this.delay.delayTime.value=.27;this.feedback=c.createGain();this.feedback.gain.value=.25;this.delay.connect(this.feedback).connect(this.delay);this.delayWet=c.createGain();this.delay.connect(this.delayWet).connect(this.master);
-   for(let i=0;i<26;i++){const gain=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();const {low,mid,high}=createThreeBandEQ(c,gain),rev=c.createGain(),del=c.createGain(),insert=new DynamicsInsert(c,high,pan,{mono:true});pan.connect(this.master);pan.connect(rev).connect(this.reverb);pan.connect(del).connect(this.delay);this.parts.push({gain,pan,low,mid,high,rev,del,insert});}
+   for(let i=0;i<26;i++){const gain=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();const {low,mid,high}=createThreeBandEQ(c,gain),rev=c.createGain(),del=c.createGain(),modOut=c.createGain(),modInsert=new ModulationInsert(c,high,modOut),insert=new DynamicsInsert(c,modOut,pan,{mono:true});pan.connect(this.master);pan.connect(rev).connect(this.reverb);pan.connect(del).connect(this.delay);this.parts.push({gain,pan,low,mid,high,rev,del,insert,modInsert});}
    for(let i=10;i<26;i++)this.parts[i].gain.gain.value=0}
   return this.ctx
  }
@@ -31,13 +31,13 @@ export class Synth{
  async init(state,offlineContext=null){this.prepare(state,offlineContext);if(!this.offline&&this.ctx.state!=='running')await this.ctx.resume();this.update(state);return this.ctx
  }
  update(s){this.drumSetup=normalizeDrumSetup(s.drumKit);for(const [id,cached] of this.sampleBuffers)if(!s.sampleBank?.some(x=>x.id===id&&x.pcm===cached.pcm))this.sampleBuffers.delete(id);if(!this.ctx)return;for(const asset of s.sampleBank||[])this.sampleBuffer(asset);const t=this.ctx.currentTime;for(const bus of this.masterBuses)updateMasterBus(bus,s.masterFX,t,this.offline);this.master.gain.setTargetAtTime(s.master*.8,t,.015);this.wet.gain.setTargetAtTime(s.reverb*.55,t,.025);this.delayWet.gain.setTargetAtTime(s.delay*.45,t,.025);const solo=s.parts.some(p=>p.solo);s.parts.forEach((p,i)=>{const a=this.parts[i];a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)});for(const o of this.all)if(o.expressive&&!o.releasing)this.applyExpression(o,s.parts[o.part]?.expression,t)}
- mix(a,p,t){const m=resolveMix(p.mix);for(const k of ['low','mid','high'])a[k].gain.setTargetAtTime(m[k],t,.025);a.rev.gain.setTargetAtTime(m.reverbSend,t,.025);a.del.gain.setTargetAtTime(m.delaySend,t,.025);a.insert.update(p.compressor,this.offline)}
+ mix(a,p,t){const m=resolveMix(p.mix);for(const k of ['low','mid','high'])a[k].gain.setTargetAtTime(m[k],t,.025);a.rev.gain.setTargetAtTime(m.reverbSend,t,.025);a.del.gain.setTargetAtTime(m.delaySend,t,.025);a.modInsert.update(p.modInsert,this.offline);a.insert.update(p.compressor,this.offline)}
  // An OS/context interruption must not replay delay/IR memory after
  // resume. Rebuild only live send internals; keep all saved mixer settings,
  // the original impulse response, recorder and master bus routes intact.
  clearLiveEffectTails(){
   const c=this.ctx;if(!c||this.offline||c.state==='closed'||!this.reverb||!this.delay)return;
-  const oldReverb=this.reverb,oldDelay=this.delay,oldFeedback=this.feedback;
+  const oldReverb=this.reverb,oldDelay=this.delay,oldFeedback=this.feedback;for(const a of this.parts)a.modInsert.clearTail();
   // Fail closed: even if allocation fails, old buffered sound cannot resume.
   for(const n of [oldReverb,oldDelay,oldFeedback])try{n.disconnect()}catch{}
   try{const r=c.createConvolver(),d=c.createDelay(1),f=c.createGain();r.normalize=oldReverb.normalize;r.buffer=oldReverb.buffer;d.delayTime.value=oldDelay.delayTime.value;f.gain.value=oldFeedback.gain.value;

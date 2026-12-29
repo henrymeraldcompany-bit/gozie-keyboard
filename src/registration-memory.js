@@ -1,4 +1,4 @@
-import {sampleFingerprint} from './sample-fingerprint.js?v=64';
+import {sampleFingerprint} from './sample-fingerprint.js?v=65';
 // Named registration banks are local setup snapshots, separate from songs and
 // project-global voice library. The legacy ten-slot array maps to bank one.
 export const BANK_LIMIT=8,SLOT_COUNT=10,SEQUENCE_LIMIT=40;
@@ -105,7 +105,7 @@ const fields={
  midi:['midiPrefs'],
  vocal:['vocalPrefs'],
 };
-const partFields={voices:['voice','enabled','octave','patch','patchName','expression','sample','multisample'],mixer:['volume','pan','muted','solo','mix','compressor']};
+const partFields={voices:['voice','enabled','octave','patch','patchName','expression','sample','multisample'],mixer:['volume','pan','muted','solo','mix','compressor','modInsert']};
 function assignFields(target,source,keys){for(const key of keys){if(Object.hasOwn(source,key)&&source[key]!==undefined)target[key]=clone(source[key]);else delete target[key]}}
 export function registrationRecall(current,saved,freeze){
  const target=clone(saved);target.patchBank=clone(current.patchBank||[]);target.scaleBank=clone(current.scaleBank||[]);target.otsOverrides=clone(current.otsOverrides||{});target.sampleBank=current.sampleBank||[];target.multisampleBank=clone(current.multisampleBank||[]);
