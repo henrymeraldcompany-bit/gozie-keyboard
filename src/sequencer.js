@@ -1,10 +1,10 @@
-import {staffClef,staffZoom} from './staff-score.js?v=65';
-import {normalizeMultisample} from './multisample.js?v=65';
-import {normalizeSampleMapping} from './sample-instruments.js?v=65';
-import {resolveCompressor,resolveModInsert} from './dynamics-insert.js?v=65';
-import {VOICES} from './music.js?v=65';
-import {clamp,vlq} from './music.js?v=65';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=65';
+import {staffClef,staffZoom} from './staff-score.js?v=66';
+import {normalizeMultisample} from './multisample.js?v=66';
+import {normalizeSampleMapping} from './sample-instruments.js?v=66';
+import {resolveCompressor,resolveModInsert} from './dynamics-insert.js?v=66';
+import {VOICES} from './music.js?v=66';
+import {clamp,vlq} from './music.js?v=66';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=66';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>({4:3,24:9,33:12,68:44,71:43})[p]??[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
@@ -153,4 +153,24 @@ export function editRegion(events,channel,start,end,operation,amount=0){
   }
  }
  return {events:result,count};
+}
+
+// Session-only physical note capture against the exact sequence tick clock.
+// No song mutation until the player explicitly applies a completed take.
+export class PunchCapture{
+ constructor(channel,start,end,program){regionNotes([],channel,start,end);if(!isInt(program,0,127))throw Error('Invalid program');Object.assign(this,{channel,start,end,program,held:new Map(),notes:[],overflow:false})}
+ press(id,n,velocity,tick){if(this.overflow||this.held.has(id)||!isInt(n,0,127)||!finite(velocity)||velocity<=0||!finite(tick)||tick<this.start||tick>=this.end)return false;if(this.notes.length+this.held.size>=2000){this.overflow=true;return false}
+  // Duplicate physical owners of the same pitch are not separate SMF keys.
+  if([...this.held.values()].some(x=>x.note===n))return false;
+  const at=Math.max(this.start,Math.min(this.end-1,Math.round(tick)));this.held.set(id,{offset:at-this.start,note:n,velocity:clamp(Math.round(velocity*127),1,127),program:this.program});return true
+ }
+ release(id,tick,cancel=false){const h=this.held.get(id);if(!h)return false;this.held.delete(id);if(cancel||!finite(tick))return false;const at=this.start+h.offset,end=clamp(Math.round(tick),at+1,this.end);this.notes.push({...h,length:end-at});return true}
+ finish(){for(const id of [...this.held.keys()])this.release(id,this.end);if(this.overflow)throw Error('Punch take exceeded 2,000 notes; nothing replaced');return {channel:this.channel,start:this.start,end:this.end,notes:[...this.notes].sort((a,b)=>a.offset-b.offset||a.note-b.note)}}
+}
+export function applyPunchTake(events,take,mode,nextId){
+ if(!['overdub','replace'].includes(mode)||!take?.notes?.length)throw Error('Record a nonempty punch take first');
+ const old=regionNotes(events,take.channel,take.start,take.end),ids=new Set(old.map(e=>e.id));
+ if(take.notes.some(n=>!isInt(n.offset,0,take.end-take.start-1)||!isInt(n.length,1,take.end-take.start-n.offset)))throw Error('Punch note exceeds selected region');
+ const kept=mode==='replace'?events.filter(e=>!ids.has(e.id)):events;
+ return {...pasteRegion(kept,take.channel,{channel:take.channel,notes:take.notes},take.start,nextId),removed:mode==='replace'?old.length:0};
 }

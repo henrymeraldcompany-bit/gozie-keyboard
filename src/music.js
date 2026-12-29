@@ -1,10 +1,10 @@
-import {defaultKeyboardFX} from './keyboard-effects.js?v=65';
-import {defaultDrumSetup} from './drums.js?v=65';
-import {defaultMidiPrefs} from './midi-routing.js?v=65';
-import {defaultVocalPrefs} from './vocal.js?v=65';
-import {defaultScale} from './scale-tuning.js?v=65';
-import {defaultDeckPrefs} from './audio-decks.js?v=65';
-import {defaultMasterFX} from './dynamics-insert.js?v=65';
+import {defaultKeyboardFX} from './keyboard-effects.js?v=66';
+import {defaultDrumSetup} from './drums.js?v=66';
+import {defaultMidiPrefs} from './midi-routing.js?v=66';
+import {defaultVocalPrefs} from './vocal.js?v=66';
+import {defaultScale} from './scale-tuning.js?v=66';
+import {defaultDeckPrefs} from './audio-decks.js?v=66';
+import {defaultMasterFX} from './dynamics-insert.js?v=66';
 export const NOTE_NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 export const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -102,7 +102,7 @@ export const STYLES=[
 export const PARTS=['Right 1','Right 2','Right 3','Left','Drums','Bass','Chords','Pad','Phrase','Metronome'];
 export const defaultParts=()=>PARTS.map((name,i)=>({name,voice:[0,15,6,9,0,12,9,24,20,0][i],enabled:[true,false,false,true,true,true,true,true,true,true][i],volume:[.8,.53,.52,.65,.8,.65,.53,.36,.35,.45][i],pan:0,octave:0,muted:false,solo:false}));
 export const defaultState=()=>({parts:defaultParts(),sampleBank:[],multisampleBank:[],drumKit:defaultDrumSetup(),midiPrefs:defaultMidiPrefs(),vocalPrefs:defaultVocalPrefs(),style:0,userStyle:null,tempo:108,variation:0,master:.68,masterFX:defaultMasterFX(),reverb:.23,delay:.07,transpose:0,octave:0,tune:440,scale:defaultScale(),scaleBank:[],otsOverrides:{},otsSnapshot:null,otsLink:false,autoFill:false,deckPrefs:defaultDeckPrefs(),split:60,splitEnabled:true,keyTouchMode:'position',keyTouchCurve:'balanced',keyFixedVelocity:84,touchAftertouch:false,acmp:true,fingering:'fingered',sustain:false,harmony:false,arpeggio:false,keyboardFX:defaultKeyboardFX(),mono:false,metro:false,dynamics:.8,custom:{},loop:[makeChord(0),makeChord(7),makeChord(9,'minor'),makeChord(5)]});
-export {patternEvents} from './style-creator.js?v=65';
+export {patternEvents} from './style-creator.js?v=66';
 export const vlq=n=>{let out=[n&127];while((n>>>=7))out.unshift((n&127)|128);return out};
 export function exportMIDI(events,tempo=120){
  const e=[];for(const n of events){const tick=Math.max(0,Math.round(n.start*tempo/60*480)),end=Math.max(tick+1,Math.round((n.start+n.duration)*tempo/60*480)),ch=clamp(n.channel??0,0,15);e.push({t:tick,b:[0x90+ch,clamp(n.note,0,127),clamp(Math.round(n.velocity*127),1,127)]},{t:end,b:[0x80+ch,clamp(n.note,0,127),0]})}

@@ -35,3 +35,14 @@ test('region paste rejects invalid bounds, limits, unsafe overlap and drum conve
  assert.throws(()=>pasteRegion(a.events,0,clip,480,2),/identity/);
  const expanded=[...a.events,{...a.events[0],id:4,tick:120,note:61}];assert.throws(()=>editRegion(expanded,0,0,120,'transpose',1),/overlap/);assert.deepEqual(a,original);
 });
+
+import {PunchCapture,applyPunchTake} from '../src/sequencer.js';
+test('punch capture ignores preroll and duplicate notes, clips held tails, preserves exact channel and velocity',()=>{
+ const c=new PunchCapture(2,480,1440,6);assert(!c.press('pre',60,.5,479));assert(c.press('a',60,100/127,600));assert(!c.press('dupe',60,.9,610));assert(c.press('b',64,.8,720));assert(c.release('a',840));assert(!c.press('late',67,.8,1440));assert(c.press('cancel',65,.8,800));assert(!c.release('cancel',850,true));
+ assert.deepEqual(c.finish(),{channel:2,start:480,end:1440,notes:[{offset:120,length:240,note:60,velocity:100,program:6},{offset:240,length:720,note:64,velocity:102,program:6}]});
+});
+test('punch replacement is atomic, preserves outside onset and crossing tail, rejects collisions/empty take',()=>{
+ const old=[{id:1,tick:240,length:360,note:50,channel:0,program:0,velocity:80},{id:2,tick:600,length:120,note:62,channel:0,program:0,velocity:80},{id:3,tick:800,length:120,note:67,channel:1,program:0,velocity:80},{id:4,tick:1500,length:120,note:60,channel:0,program:0,velocity:80}];
+ const c=new PunchCapture(0,480,1440,0);c.press('x',60,.8,720);const take=c.finish(),r=applyPunchTake(old,take,'replace',5);assert.equal(r.removed,1);assert.deepEqual(r.events.slice(0,3),[old[0],old[2],old[3]]);assert.deepEqual(r.events[3],{id:5,tick:720,length:720,note:60,channel:0,program:0,velocity:102});assert.equal(old.length,4);assert.equal(applyPunchTake(old,take,'overdub',5).events.length,5);
+ assert.throws(()=>applyPunchTake(old,{...take,notes:[{...take.notes[0],note:50,offset:0,length:100}]},'replace',5),/overlap/);assert.throws(()=>applyPunchTake(old,{...take,notes:[]},'replace',5));assert.throws(()=>applyPunchTake(old,{...take,notes:[{...take.notes[0],length:1000}]},'replace',5));
+});
