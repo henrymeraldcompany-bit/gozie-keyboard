@@ -16,3 +16,15 @@ export function grandPianoProfile(note,velocity,articulation=1,color=0,sampleRat
  return {partials:partials.map(p=>({...p,level:p.level/norm})),hammer:(.035+.12*v**1.5)*(.6+.4*a),hammerHz:1600+2600*hardness+600*register,hammerDecay:.009+.005*(1-v),hammerSeconds:.047,inharmonicity:stiffness};
 }
 export function hammerNoise(rate){const a=new Float32Array(Math.max(1,Math.floor(rate*.05)));let x=0x7a21;for(let i=0;i<a.length;i++){x^=x<<13;x^=x>>>17;x^=x<<5;const t=i/a.length;a[i]=((x>>>0)/2147483648-1)*Math.min(1,t*48)*(1-t)**2}return a}
+
+// Original passive, note-excited soundboard modes: not a sampled room IR or
+// an exact multi-string sympathetic-resonance simulation. The filters ring
+// on the actual note input, including partials and the real envelope.
+export function pianoBodyProfile(note,velocity,depth,decay,sampleRate,fundamental){
+ const amount=clamp(depth,0,1);if(!amount||!Number.isFinite(fundamental)||fundamental<=0||!Number.isFinite(sampleRate)||sampleRate<8000)return [];
+ const n=clamp(note,0,127),v=clamp(velocity,0,1),tau=clamp(decay,.04,.28),register=clamp((n-36)/60,0,1);
+ return [[1.0015,.20,1],[2.006,.12,.74],[3.016,.075,.55]].map(([ratio,level,factor])=>({hz:fundamental*ratio,level:level*amount*(.72+.28*v),seconds:tau*factor*(1-.28*register)})).filter(x=>x.hz<sampleRate*.40).map(x=>({...x,q:clamp(Math.PI*x.hz*x.seconds,1,180)}));
+}
+export function pianoDamperProfile(note,velocity,depth,sampleRate){
+ const d=clamp(depth,0,1),n=clamp(note,0,127),v=clamp(velocity,0,1);return {level:.012*d*(.35+.65*v),hz:Math.min(sampleRate*.40,620+6*n),decay:.009+.008*(1-v),seconds:.048};
+}
