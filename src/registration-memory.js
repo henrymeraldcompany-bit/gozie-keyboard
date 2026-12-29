@@ -1,4 +1,4 @@
-import {sampleFingerprint} from './sample-fingerprint.js?v=62';
+import {sampleFingerprint} from './sample-fingerprint.js?v=63';
 // Named registration banks are local setup snapshots, separate from songs and
 // project-global voice library. The legacy ten-slot array maps to bank one.
 export const BANK_LIMIT=8,SLOT_COUNT=10,SEQUENCE_LIMIT=40;

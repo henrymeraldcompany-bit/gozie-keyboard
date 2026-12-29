@@ -32,3 +32,22 @@ test('project holds PCM/library once, exact independent registration/OTS/track s
  const plan=planAudioRender(restored.sequencer.song,0);assert.deepEqual(plan.events.map(e=>e.when),[.05,.55]);assert(plan.events.every(e=>e.voice===undefined));assert.deepEqual(sanitizeSong(restored.sequencer.song).tracks[0].multisample,m);
  const missing=structuredClone(restored);missing.settings.sampleBank=[];const back=validateProject(missing);assert.equal(resolveMultisample(back.settings.parts[0].multisample,[],69,.4).status,'missing');assert(sampleLabel(back.settings.parts[0],[]).includes('unavailable zone'));
 });
+
+test('velocity crossfade has exact constant-sum endpoints, midpoint, key and fail-closed selection',()=>{
+ const {bank,m}=fixture(),a={...m.zones[0],velocityHigh:90},b={...m.zones[1],velocityLow:50},x=normalizeMultisample({...m,mode:'velocityBlend',zones:[b,a,m.zones[2]]});
+ const r=(v,assets=bank,n=69)=>resolveMultisample(x,assets,n,v/127);
+ assert.deepEqual(r(49).layers.map(z=>[z.asset.id,z.weight]),[['sourceA',1]]);
+ assert.deepEqual(r(50).layers.map(z=>[z.asset.id,z.weight]),[['sourceA',1]]);
+ assert.deepEqual(r(60).layers.map(z=>[z.asset.id,z.weight]),[['sourceA',.75],['sourceB',.25]]);
+ assert.deepEqual(r(70).layers.map(z=>[z.asset.id,z.weight]),[['sourceA',.5],['sourceB',.5]]);
+ assert.deepEqual(r(90).layers.map(z=>[z.asset.id,z.weight]),[['sourceB',1]]);
+ assert.equal(r(70,bank.slice(0,1)).status,'missing');assert.equal(r(50,bank.slice(0,1)).status,'ready');
+ assert.equal(r(70,bank,73).layers[0].asset.id,'sourceC');
+ assert.throws(()=>normalizeMultisample({...x,zones:[a,{...b,velocityLow:90}]}),/overlapping velocity/);
+ assert.throws(()=>normalizeMultisample({...x,zones:[a,{...b,velocityHigh:80}]}),/rising bands/);
+ assert.throws(()=>normalizeMultisample({...x,zones:[a,b,{...m.zones[3],velocityLow:60,velocityHigh:110}]}),/three zones/);
+ const p=emptyProject();p.settings.sampleBank=bank;p.settings.multisampleBank=[x];p.settings.parts[0].multisample=x;p.sequencer.song.tracks[0]={...p.sequencer.song.tracks[0],override:true,multisample:x};p.registrations=[p.settings];
+ assert.equal(validateProject(JSON.parse(JSON.stringify(p))).settings.parts[0].multisample.mode,'velocityBlend');
+ assert.equal(validateProject(JSON.parse(JSON.stringify(p))).sequencer.song.tracks[0].multisample.mode,'velocityBlend');
+ assert.equal(importMultisample([],multisampleFile(x,bank),bank)[0].mode,'velocityBlend');
+});
