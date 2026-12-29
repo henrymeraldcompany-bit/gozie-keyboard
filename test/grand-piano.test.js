@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {grandPianoProfile,hammerNoise} from '../src/grand-piano.js';
+import {grandPianoProfile,hammerNoise,pianoBodyProfile,pianoDamperProfile} from '../src/grand-piano.js';
 import {VOICES} from '../src/music.js';
 import {resolvePatch,voicePatchFile,importVoicePatch} from '../src/voice-editor.js';
 test('original grand uses bounded harmonic strings with inharmonicity, register decay and velocity-dependent brightness',()=>{
@@ -12,4 +12,9 @@ test('original grand uses bounded harmonic strings with inharmonicity, register 
 });
 test('new and classic piano models both preserve their explicit portable voice patches',()=>{
  for(const id of [0,46]){const patch=resolvePatch(id),file=voicePatchFile({name:'Original '+id,voice:id,patch});assert.deepEqual(importVoicePatch([],file)[0].patch,patch)}
+});
+
+test('optional original piano body and damper profiles are bounded, neutral by default, backward-compatible',()=>{
+ const p=pianoBodyProfile(60,.85,1,.28,44100,261.63);assert.equal(p.length,3);assert(p.every(x=>x.q>1&&x.q<=180&&x.hz<44100*.4));assert(p[0].level>p[1].level&&p[0].seconds>p[1].seconds);assert.deepEqual(pianoBodyProfile(60,.85,0,.28,44100,261.63),[]);assert(pianoBodyProfile(108,.85,1,.28,8000,4186).length===0);assert(pianoDamperProfile(60,.8,1,44100).level>pianoDamperProfile(60,.2,1,44100).level);
+ const factory=resolvePatch(0);assert.equal(factory.pianoBody,0);assert.equal(factory.pianoDamper,0);const old=voicePatchFile({name:'Old factory',voice:0,patch:factory});for(const key of ['pianoBody','pianoBodyDecay','pianoDamper'])delete old.voice.patch[key];assert.deepEqual(importVoicePatch([],old)[0].patch,factory);old.voice.patch.pianoDamper=2;assert.throws(()=>importVoicePatch([],old),/Invalid voice parameter/);
 });
