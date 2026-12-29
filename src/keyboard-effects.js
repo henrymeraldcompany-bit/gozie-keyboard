@@ -1,4 +1,4 @@
-import {HELD_ARP_MODES,isHeldArpMode} from './held-arpeggiator.js?v=58';
+import {HELD_ARP_MODES,isHeldArpMode} from './held-arpeggiator.js?v=59';
 // Generic player-input effects. All patterns are bounded and derived at the
 // physical press; no song melodies, proprietary pattern data, or audio fetch.
 export const HARMONY_MODES=[['legacy','Classic minor third (+3)'],['third','Quality-aware diatonic third'],['duet','Next chord tone duet'],['block','Three-note chord voicing'],['closeLower','Close lower harmony (melody on top)'],['openLower','Open lower harmony (melody on top)'],['octave','Octave doubling'],['echo','Tempo echo']];

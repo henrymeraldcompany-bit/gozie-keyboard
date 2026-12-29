@@ -1,10 +1,10 @@
-import {staffClef,staffZoom} from './staff-score.js?v=58';
-import {normalizeMultisample} from './multisample.js?v=58';
-import {normalizeSampleMapping} from './sample-instruments.js?v=58';
-import {resolveCompressor} from './dynamics-insert.js?v=58';
-import {VOICES} from './music.js?v=58';
-import {clamp,vlq} from './music.js?v=58';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=58';
+import {staffClef,staffZoom} from './staff-score.js?v=59';
+import {normalizeMultisample} from './multisample.js?v=59';
+import {normalizeSampleMapping} from './sample-instruments.js?v=59';
+import {resolveCompressor} from './dynamics-insert.js?v=59';
+import {VOICES} from './music.js?v=59';
+import {clamp,vlq} from './music.js?v=59';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=59';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>({4:3,24:9,33:12,68:44,71:43})[p]??[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
@@ -92,4 +92,65 @@ export function writeMIDI(song){
 export const quantize=(song,channel,grid)=>({...song,events:song.events.map(e=>e.channel===channel?{...e,tick:Math.min(MAX_TICK-e.length,Math.round(e.tick/grid)*grid)}:e)});
 export function fromQuickRecording(song){
  const s=newSong(song.name||'Performance'),tempo=clamp(Number(song.tempo)||120,20,300);s.tempos=[{tick:0,us:Math.round(60000000/tempo)}];s.events=(song.events||[]).slice(0,MAX_NOTES).map((e,i)=>({id:i+1,tick:Math.round(e.start*tempo*PPQ/60),length:Math.max(1,Math.round(e.duration*tempo*PPQ/60)),note:e.note,velocity:clamp(Math.round(e.velocity*127),1,127),channel:clamp(e.channel??0,0,15),program:0}));return sanitizeSong(s);
+}
+
+// Region edits use exact onset ticks, not visible/rounded score positions.
+export function regionNotes(events,channel,start,end){
+ if(!isInt(channel,0,15)||!isInt(start,0,MAX_TICK-1)||!isInt(end,start+1,MAX_TICK))throw Error('Choose an integer tick range: start < end');
+ return events.filter(e=>e.channel===channel&&e.tick>=start&&e.tick<end);
+}
+export function copyRegion(events,channel,start,end){
+ const notes=regionNotes(events,channel,start,end);
+ if(!notes.length)throw Error('No note onsets in this region');
+ return {channel,notes:notes.map(({tick,length,note,velocity,program})=>({offset:tick-start,length,note,velocity,program}))};
+}
+export function pasteRegion(events,channel,clip,tick,nextId){
+ if(!isInt(channel,0,15)||!isInt(tick,0,MAX_TICK-1)||!clip?.notes?.length)throw Error('Copy a region and choose a valid paste tick');
+ if((channel===9)!==(clip.channel===9))throw Error('Paste drums to drums, or melodic notes to a melodic channel');
+ if(events.length+clip.notes.length>MAX_NOTES)throw Error('Paste would exceed the song note limit');
+ if(!Number.isSafeInteger(nextId)||nextId<=events.reduce((m,e)=>Math.max(m,e.id),0)||!Number.isSafeInteger(nextId+clip.notes.length))throw Error('Invalid note identity');
+ const additions=clip.notes.map((n,i)=>{
+  const start=tick+n.offset;
+  if(!isInt(n.offset,0,MAX_TICK-1)||!isInt(n.length,1,MAX_TICK)||!isInt(start,0,MAX_TICK-n.length)||!isInt(n.note,0,127)||!isInt(n.velocity,1,127)||!isInt(n.program,0,127))throw Error('Paste would extend beyond the song or has invalid notes');
+  return {id:nextId+i,tick:start,length:n.length,note:n.note,velocity:n.velocity,program:n.program,channel};
+ });
+ // A new same-pitch overlap would make note-off identity ambiguous in SMF.
+ const groups=new Map();
+ for(const e of [...events.filter(e=>e.channel===channel),...additions]){
+  if(!groups.has(e.note))groups.set(e.note,[]);groups.get(e.note).push(e);
+ }
+ for(const group of groups.values()){
+  group.sort((a,b)=>a.tick-b.tick||a.id-b.id);
+  let before=-1,pasted=-1;
+  for(const e of group){const fresh=e.id>=nextId;if((fresh?Math.max(before,pasted):pasted)>e.tick)throw Error('Paste would overlap the same pitch on this channel');if(fresh)pasted=Math.max(pasted,e.tick+e.length);else before=Math.max(before,e.tick+e.length)}
+ }
+ return {events:[...events,...additions],count:additions.length,nextId:nextId+additions.length};
+}
+export function editRegion(events,channel,start,end,operation,amount=0){
+ const notes=regionNotes(events,channel,start,end),ids=new Set(notes.map(e=>e.id));
+ if(!notes.length)throw Error('No note onsets in this region');
+ if(operation==='erase')return {events:events.filter(e=>!ids.has(e.id)),count:notes.length};
+ if(operation==='transpose'){
+  if(channel===9)throw Error('Transpose is unavailable for percussion');
+  if(!isInt(amount,-127,127)||!amount)throw Error('Choose a nonzero integer semitone shift');
+  if(notes.some(e=>!isInt(e.note+amount,0,127)))throw Error('Transpose would exceed MIDI pitch range');
+ }else if(operation==='velocity'){
+  if(!isInt(amount,-126,126)||!amount)throw Error('Choose a nonzero integer velocity offset');
+ }else throw Error('Unknown region operation');
+ let count=0;
+ const result=events.map(e=>{
+  if(!ids.has(e.id))return e;
+  const n=operation==='transpose'?{...e,note:e.note+amount}:{...e,velocity:clamp(e.velocity+amount,1,127)};
+  if(n.note!==e.note||n.velocity!==e.velocity)count++;
+  return n;
+ });
+ if(operation==='transpose'){
+  const groups=new Map();
+  for(const e of result.filter(e=>e.channel===channel)){if(!groups.has(e.note))groups.set(e.note,[]);groups.get(e.note).push(e)}
+  for(const group of groups.values()){
+   group.sort((a,b)=>a.tick-b.tick||a.id-b.id);let unchanged=-1,moved=-1;
+   for(const e of group){const fresh=ids.has(e.id);if((fresh?unchanged:moved)>e.tick)throw Error('Transpose would overlap the same pitch on this channel');if(fresh)moved=Math.max(moved,e.tick+e.length);else unchanged=Math.max(unchanged,e.tick+e.length)}
+  }
+ }
+ return {events:result,count};
 }
