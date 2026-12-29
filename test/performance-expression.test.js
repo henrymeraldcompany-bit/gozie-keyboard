@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveExpression,defaultExpression,expressionSignal,expressiveCutoff,expressiveVelocity,MidiExpressionTracker} from '../src/performance-expression.js';
+import {resolveExpression,defaultExpression,expressionSignal,expressiveCutoff,expressiveVelocity,MidiExpressionTracker,continuousPitchAllowed,continuousRateAt} from '../src/performance-expression.js';
 import {decodeMidi,defaultMidiPrefs,normalizeMidiPrefs} from '../src/midi-routing.js';
 import {emptyProject,validateProject} from '../src/project.js';
 import {registrationRecall} from '../src/registration-memory.js';
@@ -36,4 +36,15 @@ test('signed brightness modulation is independently bounded, neutral and velocit
  assert.equal(expressiveCutoff(1000,48000,-2),250);
  assert.equal(expressiveCutoff(20000,22050,9),22050*.49);
  assert.equal(expressiveCutoff(20,48000,-9),20);
+});
+
+test('continuous legato enabled explicitly and bounded by origin register and harmonics',()=>{
+ assert.equal(resolveExpression().continuousLegato,false);assert.equal(resolveExpression({continuousLegato:true}).continuousLegato,true);assert.equal(resolveExpression({continuousLegato:'yes'}).continuousLegato,false);
+ assert(continuousPitchAllowed(220,440,44100,12));assert(continuousPitchAllowed(440,220,44100,12));assert(!continuousPitchAllowed(220,441,44100,12));assert(!continuousPitchAllowed(440,219,44100,12));assert(!continuousPitchAllowed(1200,1400,44100,12));assert(!continuousPitchAllowed(220,NaN,44100,12));
+ const p=emptyProject();p.settings.parts[0].expression={continuousLegato:true,glide:.12};assert.equal(validateProject(p).settings.parts[0].expression.continuousLegato,true);
+});
+
+test('continuous rate schedule retains baseline and explicitly interpolates interrupted exponential glide',()=>{
+ const ramp={from:2,to:4,start:.35,end:.47};assert.equal(continuousRateAt(ramp,.20),2);assert.equal(continuousRateAt(ramp,.35),2);assert(Math.abs(continuousRateAt(ramp,.41)-Math.sqrt(8))<1e-12);assert.equal(continuousRateAt(ramp,.47),4);assert.equal(continuousRateAt(ramp,.6),4);
+ assert.equal(continuousRateAt({from:3,to:3,start:.4,end:.4},.4),3);
 });
