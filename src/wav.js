@@ -1,6 +1,6 @@
-import {Synth} from './audio.js?v=66';
-import {sanitizeSong,tempoTimeline,tickToSeconds,songDuration,gmVoice} from './sequencer.js?v=66';
-import {clamp} from './music.js?v=66';
+import {Synth} from './audio.js?v=67';
+import {sanitizeSong,tempoTimeline,tickToSeconds,songDuration,gmVoice} from './sequencer.js?v=67';
+import {clamp} from './music.js?v=67';
 export const WAV_SAMPLE_RATE=44100,MAX_RENDER_SECONDS=180,MAX_RENDER_NOTES=4000;
 export function encodePCM16(channels,sampleRate=WAV_SAMPLE_RATE){
  if(!Array.isArray(channels)||![1,2].includes(channels.length)||!channels[0]?.length||channels.some(x=>x.length!==channels[0].length)||!Number.isInteger(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid PCM data');
@@ -33,12 +33,18 @@ export async function renderSequenceWAV(input,state,selectedChannel=null){
 export const MAX_STEM_ARCHIVE_BYTES=64*1024*1024;
 const CRC_TABLE=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=(n>>>1)^((n&1)?0xedb88320:0);return n>>>0});
 export function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=(c>>>8)^CRC_TABLE[(c^b)&255];return (c^0xffffffff)>>>0}
-export function planStemArchive(input){
+export function stemArchiveInfo(input){
  const song=sanitizeSong(input),channels=[...new Set(song.events.map(x=>x.channel))].sort((a,b)=>a-b);
  if(!channels.length)throw Error('No notes to export');if(song.events.length>MAX_RENDER_NOTES)throw Error('Stem archive limited to 4,000 total notes');
  const plan=planAudioRender(song,channels[0]),bytesPerStem=44+plan.frames*4;
- if(channels.length*bytesPerStem+65536>MAX_STEM_ARCHIVE_BYTES)throw Error('Stem archive exceeds 64 MiB; export individual channels instead');
- return {song,channels,frames:plan.frames,bytesPerStem};
+ const capacity=Math.min(channels.length,Math.floor((MAX_STEM_ARCHIVE_BYTES-65536)/bytesPerStem));
+ return {song,channels,frames:plan.frames,bytesPerStem,capacity};
+}
+export function planStemArchive(input,selected=null){
+ const info=stemArchiveInfo(input),channels=selected===null?info.channels:selected;
+ if(!Array.isArray(channels)||!channels.length||new Set(channels).size!==channels.length||channels.some(x=>!info.channels.includes(x)))throw Error('Choose distinct nonempty MIDI channels');
+ if(channels.length>info.capacity)throw Error('Stem archive exceeds 64 MiB; choose stem channels or export individual channels instead');
+ return {...info,channels:[...channels].sort((a,b)=>a-b),estimatedBytes:channels.length*info.bytesPerStem+65536};
 }
 export function storeZip(files){
  if(!Array.isArray(files)||!files.length||files.length>17)throw Error('Invalid ZIP entry count');
@@ -54,8 +60,8 @@ export function storeZip(files){
  const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
  return new Blob([...parts,...central,end],{type:'application/zip'});
 }
-export async function renderStemArchive(input,state,{cancelled=()=>false,onProgress=()=>{}}={}){
- const plan=planStemArchive(input),files=[],check=()=>{if(cancelled())throw new Error('Stem export canceled')};check();
+export async function renderStemArchive(input,state,{selectedChannels=null,cancelled=()=>false,onProgress=()=>{}}={}){
+ const plan=planStemArchive(input,selectedChannels),files=[],check=()=>{if(cancelled())throw new Error('Stem export canceled')};check();
  for(const channel of plan.channels){
   check();onProgress(files.length,plan.channels.length,channel+1);
   // Give the UI a chance to paint progress/cancel before starting each render.
@@ -65,6 +71,6 @@ export async function renderStemArchive(input,state,{cancelled=()=>false,onProgr
   files.push({name:'CH'+String(channel+1).padStart(2,'0')+'.wav',bytes});
  }
  onProgress(files.length,plan.channels.length,null);await new Promise(resolve=>setTimeout(resolve,0));check();
- const manifest={format:'gozie-aligned-stems',version:1,title:plan.song.name,sampleRate:WAV_SAMPLE_RATE,channels:2,bits:16,frames:plan.frames,leadInSeconds:.05,notes:'Every nonempty MIDI channel is isolated regardless of mute/solo. Channel level, pan, voice, inserts, sends, master processing and shared timing are preserved. Independent effects and master dynamics mean stems are not guaranteed to sum exactly to the mix.',stems:files.map((f,i)=>({file:f.name,midiChannel:plan.channels[i]+1,noteCount:plan.song.events.filter(e=>e.channel===plan.channels[i]).length}))};
+ const manifest={format:'gozie-aligned-stems',version:1,title:plan.song.name,sampleRate:WAV_SAMPLE_RATE,channels:2,bits:16,frames:plan.frames,leadInSeconds:.05,notes:'Each included MIDI channel is isolated regardless of mute/solo. Channel level, pan, voice, inserts, sends, master processing and shared timing are preserved. Independent effects and master dynamics mean stems are not guaranteed to sum exactly to the mix.',stems:files.map((f,i)=>({file:f.name,midiChannel:plan.channels[i]+1,noteCount:plan.song.events.filter(e=>e.channel===plan.channels[i]).length}))};
  files.push({name:'manifest.json',bytes:new TextEncoder().encode(JSON.stringify(manifest,null,2))});check();return storeZip(files);
 }
