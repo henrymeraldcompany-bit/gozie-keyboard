@@ -1,25 +1,25 @@
-import {normalizeKeyTouchMode,normalizeKeyTouchCurve,normalizeKeyFixedVelocity} from './keybed-input.js?v=68';
-import {sampleFingerprint} from './sample-fingerprint.js?v=68';
-import {normalizeMultisample,normalizeMultisampleBank} from './multisample.js?v=68';
-import {normalizeKeyboardFX} from './keyboard-effects.js?v=68';
-import {defaultSetlists,normalizeSetlists} from './setlists.js?v=68';
-import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=68';
-import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=68';
-import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=68';
-import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=68';
-import {normalizeLoopChord} from './chord-loop.js?v=68';
-import {normalizePads} from './pads.js?v=68';
-import {normalizeDrumSetup} from './drums.js?v=68';
-import {normalizeCustomStyles} from './style-creator.js?v=68';
-import {normalizeMidiPrefs} from './midi-routing.js?v=68';
-import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=68';
-import {normalizeVocalPrefs} from './vocal.js?v=68';
-import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=68';
-import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=68';
-import {normalizeDeckPrefs} from './audio-decks.js?v=68';
-import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=68';
-import {resolveCompressor,resolveMasterFX,resolveModInsert} from './dynamics-insert.js?v=68';
-import {resolveExpression} from './performance-expression.js?v=68';
+import {normalizeKeyTouchMode,normalizeKeyTouchCurve,normalizeKeyFixedVelocity} from './keybed-input.js?v=69';
+import {sampleFingerprint} from './sample-fingerprint.js?v=69';
+import {normalizeMultisample,normalizeMultisampleBank} from './multisample.js?v=69';
+import {normalizeKeyboardFX} from './keyboard-effects.js?v=69';
+import {defaultSetlists,normalizeSetlists} from './setlists.js?v=69';
+import {normalizeSampleBank,normalizeSampleMapping} from './sample-instruments.js?v=69';
+import {defaultState,STYLES,VOICES,CHORD_TYPES,makeChord} from './music.js?v=69';
+import {normalizePatchBank,resolvePatch,resolveMix} from './voice-editor.js?v=69';
+import {newSong,sanitizeSong,MAX_TICK} from './sequencer.js?v=69';
+import {normalizeLoopChord} from './chord-loop.js?v=69';
+import {normalizePads} from './pads.js?v=69';
+import {normalizeDrumSetup} from './drums.js?v=69';
+import {normalizeCustomStyles} from './style-creator.js?v=69';
+import {normalizeMidiPrefs} from './midi-routing.js?v=69';
+import {defaultRegistrationMemory,migrateLegacyRegistrations,validateRegistrationMemory,legacyRegistrations} from './registration-memory.js?v=69';
+import {normalizeVocalPrefs} from './vocal.js?v=69';
+import {validateUserStyle,normalizeUserStyles} from './user-styles.js?v=69';
+import {normalizeScale,normalizeScaleBank} from './scale-tuning.js?v=69';
+import {normalizeDeckPrefs} from './audio-decks.js?v=69';
+import {normalizeOTSOverrides,normalizeOTSSnapshot} from './ots.js?v=69';
+import {resolveCompressor,resolveMasterFX,resolveModInsert} from './dynamics-insert.js?v=69';
+import {resolveExpression} from './performance-expression.js?v=69';
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x),own=(x,k)=>Object.hasOwn(x,k),num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max,int=(v,min,max)=>Number.isInteger(v)&&num(v,min,max);
 const require=(test,label)=>{if(!test)throw Error('Invalid '+label)};
 const arr=(v,max,label)=>{require(Array.isArray(v)&&v.length<=max,label);return v};
@@ -109,39 +109,57 @@ function writeMirror(storage,job,cache){
  try{if(compareEntry(job.full,currentMirrorRank(storage))<0)return false;storage.setItem(JOURNAL,JSON.stringify(job.full));return true}catch{return false}
 }
 function openDB(){return new Promise(resolve=>{try{const req=indexedDB.open(DB,1);let done=false;const finish=v=>{if(done){v?.close();return}done=true;clearTimeout(timer);resolve(v)},timer=setTimeout(()=>finish(null),1800);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('projects'))req.result.createObjectStore('projects')};req.onsuccess=()=>finish(req.result);req.onerror=req.onblocked=()=>finish(null)}catch{resolve(null)}})}
-function readDB(db){return new Promise(resolve=>{try{const r=db.transaction('projects').objectStore('projects').get(KEY);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>resolve(null)}catch{resolve(null)}})}
-function writeDB(db,entry){return new Promise((resolve,reject)=>{try{const t=db.transaction('projects','readwrite'),store=t.objectStore('projects'),read=store.get(KEY);let accepted=false;
- read.onsuccess=()=>{if(!validRevision(read.result)||compareEntry(entry,read.result)>=0){try{store.put(entry,KEY);accepted=true}catch(err){try{t.abort()}catch{}reject(err)}}};
- t.oncomplete=()=>resolve(accepted?true:'superseded');t.onerror=t.onabort=()=>reject(t.error||Error('Storage transaction failed'))}catch(err){reject(err)}})}
-// Adapter also used by deterministic failure/recovery tests.
-export function createProjectStore({storage,disk=null,writeDisk=null,clock=Date.now,writer=globalThis.crypto?.randomUUID?.()||'writer-'+Math.random().toString(36).slice(2),deferMs=160}={}){
+function readDB(db){return new Promise((resolve,reject)=>{try{const r=db.transaction('projects').objectStore('projects').get(KEY);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error||Error('Storage read failed'))}catch(err){reject(err)}})}
+function writeDB(db,entry,base){return new Promise((resolve,reject)=>{try{const t=db.transaction('projects','readwrite'),store=t.objectStore('projects'),read=store.get(KEY);let accepted=false;
+ read.onsuccess=()=>{if(!validRevision(read.result)||compareEntry(read.result,base)<=0){try{store.put(entry,KEY);accepted=true}catch(err){try{t.abort()}catch{}reject(err)}}};
+ t.oncomplete=()=>resolve(accepted?true:'conflict');t.onerror=t.onabort=()=>reject(t.error||Error('Storage transaction failed'))}catch(err){reject(err)}})}
+// A rank describes the actual loaded/committed snapshot, not merely the
+// latest number observed. An old in-memory view must never issue a fresh
+// higher rank over another tab's work.
+export function createProjectStore({storage,disk=null,writeDisk=null,readDisk=null,withLock=null,clock=Date.now,writer=globalThis.crypto?.randomUUID?.()||'writer-'+Math.random().toString(36).slice(2),deferMs=160}={}){
  const legacy=readLocal(storage,JOURNAL),compact=readLocal(storage,COMPACT),sorted=[{entry:compact.value,compact:true},{entry:legacy.value},{entry:disk}].filter(x=>validRevision(x.entry)).sort((a,b)=>compareEntry(b.entry,a.entry));
- let project=null,rev=0,warning=(legacy.bad||compact.bad||(legacy.value&&!validRevision(legacy.value))||(compact.value&&!validRevision(compact.value)))?'Some saved data could not be read; old storage was retained.':'';
- for(const x of sorted){try{project=validateProject(x.compact?hydrateCompact(x.entry,storage,[disk,legacy.value]):x.entry.project);rev=x.entry.rev;break}catch{warning='Some saved data could not be read; old storage was retained.'}}
+ let project=null,base=null,warning=(legacy.bad||compact.bad||(legacy.value&&!validRevision(legacy.value))||(compact.value&&!validRevision(compact.value)))?'Some saved data could not be read; old storage was retained.':'';
+ for(const x of sorted){try{project=validateProject(x.compact?hydrateCompact(x.entry,storage,[disk,legacy.value]):x.entry.project);base={rev:x.entry.rev,writer:x.entry.writer||''};break}catch{warning='Some saved data could not be read; old storage was retained.'}}
  if(!project){const old=readLocal(storage,'gozie-keyboard-v1').value,seq=readLocal(storage,'gozie-sequencer-v1').value;project=emptyProject();try{if(old?.settings)project=validateProject({...old,version:1},project);if(seq)project.sequencer=sequence(seq)}catch{warning='Older data could not all be migrated; original storage retained.'}}
- let last=Math.max(rev,...sorted.map(x=>x.entry.rev)),queued=null,active=null,timer=null,lastBank=project.settings.sampleBank,mirrorCache={raw:undefined,assets:null,preferLegacy:validRevision(legacy.value)};
+ let last=Math.max(base?.rev||0,...sorted.map(x=>x.entry.rev)),queued=null,active=null,timer=null,mirrorCache={raw:undefined,assets:null,preferLegacy:validRevision(legacy.value)},conflict=false,failed=false;
  const finish=(job,ok)=>{for(const done of job.waiters)done(ok)};
+ const newerMirror=()=>compareEntry(currentMirrorRank(storage),base)>0;
+ const rejectConflict=()=>{conflict=true;failed=true;return false};
+ const accept=job=>{base={rev:job.full.rev,writer:job.full.writer};failed=false;return true};
+ function commitLocal(job){if(conflict||newerMirror())return rejectConflict();return writeMirror(storage,job,mirrorCache)?accept(job):(failed=true,false)}
+ async function commit(job){
+  if(conflict||newerMirror())return rejectConflict();
+  if(writeDisk){
+   let result=false;try{result=await writeDisk(job.full,base)}catch{}
+   if(result==='conflict'||result==='superseded')return rejectConflict();
+   if(result===true){accept(job);writeMirror(storage,job,mirrorCache);return true}
+   // No mirror before the authoritative transaction. On a failed write,
+   // fall back only if the disk head can still be checked (when available).
+   if(readDisk){try{const head=await readDisk();if(validRevision(head)&&compareEntry(head,base)>0)return rejectConflict()}catch{failed=true;return false}}
+  }
+  return commitLocal(job)
+ }
  function flush(){
   clearTimeout(timer);timer=null;if(active||!queued)return active?.promise;const job=queued;queued=null;active=job;
-  job.promise=(async()=>{let ok=job.mirrored,superseded=false;try{if(writeDisk){const outcome=await writeDisk(job.full);superseded=outcome==='superseded';ok=outcome===true||ok}}catch{}
-   // Only the newest pending snapshot may fall back to the synchronous mirror.
-   if(!job.mirrored&&!queued&&!superseded){const mirrored=writeMirror(storage,job,mirrorCache);ok=ok||mirrored}
-   if(!ok&&queued)queued.waiters.unshift(...job.waiters);else finish(job,ok);
-  })().finally(()=>{active=null;if(queued){if(queued.immediate)flush();else schedule()}});
+  job.promise=(async()=>{let ok=false;try{ok=withLock?await withLock(()=>commit(job)):await commit(job)}catch{failed=true}
+   if(!ok&&queued&&!conflict)queued.waiters.unshift(...job.waiters);else finish(job,ok);
+  })().finally(()=>{active=null;if(queued){if(queued.immediate||conflict)flush();else schedule()}});
   return job.promise;
  }
+ async function flushAll(){while(active||queued)await flush();return !failed&&!conflict}
  function schedule(){if(!timer&&!active&&queued)timer=setTimeout(flush,deferMs)}
- return {project,warning,mode:writeDisk?'IndexedDB':'local storage',flush,save(snapshot,{mirror=true}={}){
-  const rank={rev:last=Math.max(last+1,clock(),(currentMirrorRank(storage)?.rev||0)+1),writer},job=createEntry(snapshot,rank),assetChanged=snapshot.settings.sampleBank!==lastBank;
-  lastBank=snapshot.settings.sampleBank;job.mirrored=mirror&&writeMirror(storage,job,mirrorCache);job.immediate=assetChanged||!job.mirrored;job.waiters=[];
-  if(!writeDisk){if(!mirror)job.mirrored=writeMirror(storage,job,mirrorCache);return Promise.resolve(job.mirrored)}
-  // A successful local mirror already guarantees a fast-reload recovery.
-  const result=job.mirrored?Promise.resolve(true):new Promise(resolve=>job.waiters.push(resolve));
-  if(queued)job.waiters.unshift(...queued.waiters);queued=job;
+ return {project,warning,mode:writeDisk?'IndexedDB':'local storage',flush,flushAll,get conflict(){return conflict},get failed(){return failed},get pending(){return !!(active||queued)},save(snapshot,{mirror=true}={}){
+  if(conflict||newerMirror())return Promise.resolve(rejectConflict());
+  const rank={rev:last=Math.max(last+1,clock(),(base?.rev||0)+1),writer},job=createEntry(snapshot,rank);
+  job.immediate=true;job.waiters=[];
+  if(!writeDisk&&!withLock)return Promise.resolve(commitLocal(job));
+  const result=new Promise(resolve=>job.waiters.push(resolve));if(queued)job.waiters.unshift(...queued.waiters);queued=job;
   if(job.immediate)flush();else schedule();return result;
  }};
 }
 export async function openProjectStore(){
- const db=await openDB();let storage=null;try{storage=globalThis.localStorage}catch{}const store=createProjectStore({storage,disk:db?await readDB(db):null,writeDisk:db?entry=>writeDB(db,entry):null});
+ const db=await openDB();let storage=null,disk=null;try{storage=globalThis.localStorage}catch{}try{if(db)disk=await readDB(db)}catch{}
+ const withLock=globalThis.navigator?.locks?.request?fn=>navigator.locks.request('gozie-keyboard-workspace-v2',fn):null;
+ const store=createProjectStore({storage,disk,writeDisk:db?(entry,base)=>writeDB(db,entry,base):null,readDisk:db?()=>readDB(db):null,withLock});
  globalThis.addEventListener?.('pagehide',()=>store.flush());return store;
 }

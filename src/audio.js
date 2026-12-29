@@ -1,16 +1,16 @@
-import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=68';
-import {createOutputGuard} from './output-guard.js?v=68';
-import {instrumentProfile} from './expressive-instruments.js?v=68';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=68';
-import {resolveMultisample} from './multisample.js?v=68';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=68';
-import {VOICES,clamp} from './music.js?v=68';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=68';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=68';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=68';
-import {tunedFrequency} from './scale-tuning.js?v=68';
-import {DynamicsInsert,ModulationInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=68';
-import {resolveExpression,expressionSignal,expressiveCutoff,expressiveVelocity,continuousPitchAllowed,continuousRateAt} from './performance-expression.js?v=68';
+import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=69';
+import {createOutputGuard} from './output-guard.js?v=69';
+import {instrumentProfile} from './expressive-instruments.js?v=69';
+import {grandPianoProfile,hammerNoise,pianoBodyProfile,pianoDamperProfile} from './grand-piano.js?v=69';
+import {resolveMultisample} from './multisample.js?v=69';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=69';
+import {VOICES,clamp} from './music.js?v=69';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=69';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=69';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=69';
+import {tunedFrequency} from './scale-tuning.js?v=69';
+import {DynamicsInsert,ModulationInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=69';
+import {resolveExpression,expressionSignal,expressiveCutoff,expressiveVelocity,continuousPitchAllowed,continuousRateAt} from './performance-expression.js?v=69';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.sustainedWaves=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){
@@ -71,6 +71,12 @@ export class Synth{
    src.start(t);
   }else if(v.model==='grand'){
    const grand=grandPianoProfile(n+(p.octave||0)*12,velocity,v.articulation,v.color,c.sampleRate,f),sum=c.createGain();sum.connect(gain);
+   if(v.pianoBody>0||v.pianoDamper>0){
+    obj.acousticGate=c.createGain();obj.acousticGate.connect(this.parts[part].gain);obj.acousticNodes=[];obj.acousticTail=0;
+    for(const mode of pianoBodyProfile(n+(p.octave||0)*12,velocity,v.pianoBody,v.pianoBodyDecay,c.sampleRate,f)){const band=c.createBiquadFilter(),level=c.createGain();band.type='bandpass';band.frequency.value=mode.hz;band.Q.value=mode.q;level.gain.value=mode.level;filter.connect(band).connect(level).connect(obj.acousticGate);obj.acousticNodes.push(band,level);obj.acousticTail=Math.max(obj.acousticTail,Math.min(1.5,mode.seconds*5))}
+    if(v.pianoDamper>0)obj.damper=pianoDamperProfile(n+(p.octave||0)*12,velocity,v.pianoDamper,c.sampleRate);
+   }
+
    for(const h of grand.partials){const o=c.createOscillator(),g=c.createGain();o.type='sine';setFrequency(o,h.ratio);const cents=h.cents+(h.ratio===1?0:v.detune);o.detune.value=this.bend+cents;obj.pitches.push({node:o,cents});g.gain.setValueAtTime(h.level,t);g.gain.exponentialRampToValueAtTime(Math.max(.00002,h.level*h.body),t+h.strikeFall);g.gain.setTargetAtTime(.00001,t+h.strikeFall,h.decay);o.connect(g).connect(sum);o.start(t);obj.nodes.push(o);
     if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth).connect(o.detune);lfo.start(t);obj.nodes.push(lfo)}
    }
@@ -160,13 +166,18 @@ export class Synth{
  setLocalPressure(value){this.localPressure=clamp(Number.isFinite(value)?value:0,0,1);if(this.ctx)for(const o of this.all)if(o.expressive&&!o.externalPressure){o.pressure=this.localPressure;this.applyExpression(o,o.exprPrefs)}}
  setPressure(key,value,claim=false){const o=this.notes.get(key);if(!o?.expressive||o.releasing)return;if(claim)o.externalPressure=true;o.pressure=clamp(Number.isFinite(value)?value:0,0,1);this.applyExpression(o,o.exprPrefs)}
  clearTouchPressure(key){const o=this.notes.get(key);if(!o?.expressive||o.releasing)return;o.externalPressure=false;o.pressure=this.localPressure;this.applyExpression(o,o.exprPrefs)}
- cleanupNote(o){for(const g of o.sampleGains||[])g.disconnect();o.sampleGain?.disconnect();o.gain.disconnect();o.exprGain?.disconnect();o.exprDepth?.disconnect();o.filter?.disconnect()}
+ playDamper(obj,t){
+  const c=this.ctx,d=obj.damper;if(!d||!obj.acousticGate||!this.hammerBuffer||!c)return;
+  const src=c.createBufferSource(),band=c.createBiquadFilter(),level=c.createGain();src.buffer=this.hammerBuffer;band.type='bandpass';band.frequency.value=d.hz;band.Q.value=.65;level.gain.setValueAtTime(d.level,t);level.gain.setTargetAtTime(.00001,t,d.decay);src.connect(band).connect(level).connect(obj.acousticGate);src.start(t);src.stop(t+d.seconds);obj.nodes.push(src);obj.acousticNodes.push(src,band,level);
+ }
+ cleanupNote(o){for(const g of o.sampleGains||[])g.disconnect();o.sampleGain?.disconnect();o.gain.disconnect();o.exprGain?.disconnect();o.exprDepth?.disconnect();o.filter?.disconnect();for(const n of o.acousticNodes||[])n.disconnect();o.acousticGate?.disconnect()}
  stealVoice(obj){
-  if(!obj||!this.ctx)return;const t=this.ctx.currentTime;try{try{obj.gain.gain.cancelAndHoldAtTime(t)}catch{obj.gain.gain.cancelScheduledValues(t)}obj.gain.gain.setTargetAtTime(.00001,t,.004);for(const node of obj.nodes)try{node.stop(t+.028)}catch{}}catch{}
+  if(!obj||!this.ctx)return;const t=this.ctx.currentTime;try{try{obj.gain.gain.cancelAndHoldAtTime(t)}catch{obj.gain.gain.cancelScheduledValues(t)}obj.gain.gain.setTargetAtTime(.00001,t,.004);obj.acousticGate?.gain.setTargetAtTime(0,t,.004);for(const node of obj.nodes)try{node.stop(t+.028)}catch{}}catch{}
   obj.releasing=true;if(this.notes.get(obj.key)===obj)this.notes.delete(obj.key);this.all.delete(obj);setTimeout(()=>{try{this.cleanupNote(obj)}catch{}},65)
  }
  release(obj,release=obj?.release??.15,time){if(!obj||obj.releasing||!this.ctx)return;obj.releasing=true;const t=Math.max(this.ctx.currentTime,obj.when,time??0),end=t+Math.max(.02,release);try{obj.gain.gain.cancelAndHoldAtTime(t)}catch{obj.gain.gain.cancelScheduledValues(t)}obj.gain.gain.setTargetAtTime(.00001,t,Math.max(.008,release/5));for(const n of obj.nodes){try{n.stop(end+.07)}catch{}}
-  if(this.offline)return;if(this.notes.get(obj.key)===obj)this.notes.delete(obj.key);setTimeout(()=>{this.all.delete(obj);this.cleanupNote(obj)},Math.max(0,(end-this.ctx.currentTime)*1000+100))}
+  this.playDamper(obj,t);
+  if(this.offline)return;if(this.notes.get(obj.key)===obj)this.notes.delete(obj.key);setTimeout(()=>{this.all.delete(obj);this.cleanupNote(obj)},Math.max(0,(end+(obj.acousticTail||0)-this.ctx.currentTime)*1000+100))}
  pitchBend(semitones){this.bend=100*clamp(semitones,-2,2);if(this.ctx)for(const o of this.all)for(const {node,cents} of o.pitches)node.detune.setTargetAtTime(cents+this.bend,this.ctx.currentTime,.02)}
  off(key){this.release(this.notes.get(key))}
  updateSong(tracks){if(!this.ctx)return;const t=this.ctx.currentTime,solo=tracks.some(p=>p.solo);tracks.forEach((p,i)=>{const a=this.parts[10+i];if(!a)return;a.gain.gain.setTargetAtTime(p.enabled&&!p.muted&&(!solo||p.solo)?p.volume:0,t,.018);a.pan.pan?.setTargetAtTime(p.pan,t,.018);this.mix(a,p,t)})}
@@ -202,7 +213,7 @@ export class Synth{
  }
  setAudioPadLevel(group,level){if(!this.ctx||!Number.isFinite(level))return;for(const o of this.audioPads)if(o.group===group){const t=Math.max(o.when,this.ctx.currentTime);o.gain.gain.cancelScheduledValues(t);if(this.ctx.currentTime<o.when)o.gain.gain.setValueAtTime(clamp(level,0,1),t);else o.gain.gain.setTargetAtTime(clamp(level,0,1),t,.012)}}
  stopAudioPad(group){if(!this.ctx)return;const now=this.ctx.currentTime;for(const o of [...this.audioPads]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(now);o.gain.gain.setValueAtTime(0,now);o.source.stop(now)}catch{}o.cleanup()}}
- stopGroup(group){if(!this.ctx)return;this.stopAudioPad(group);const t=this.ctx.currentTime;for(const o of [...this.all]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);for(const n of o.nodes){try{n.stop(t+.025)}catch{}}}catch{}this.notes.delete(o.key);this.all.delete(o);setTimeout(()=>{try{this.cleanupNote(o)}catch{}},40)}for(const o of [...this.drums]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);o.source.stop(t+.02)}catch{}this.drums.delete(o)}for(const x of [...this.clicks]){if(group&&group!=='arranger')continue;try{x.gain.gain.cancelScheduledValues(t);x.gain.gain.setValueAtTime(0,t);x.node.stop(t+.005)}catch{}this.clicks.delete(x)}}
+ stopGroup(group){if(!this.ctx)return;this.stopAudioPad(group);const t=this.ctx.currentTime;for(const o of [...this.all]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);if(o.acousticGate){o.acousticGate.gain.cancelScheduledValues(t);o.acousticGate.gain.setValueAtTime(0,t)}for(const n of o.nodes){try{n.stop(t+.025)}catch{}}}catch{}this.notes.delete(o.key);this.all.delete(o);setTimeout(()=>{try{this.cleanupNote(o)}catch{}},40)}for(const o of [...this.drums]){if(group&&o.group!==group)continue;try{o.gain.gain.cancelScheduledValues(t);o.gain.gain.setValueAtTime(0,t);o.source.stop(t+.02)}catch{}this.drums.delete(o)}for(const x of [...this.clicks]){if(group&&group!=='arranger')continue;try{x.gain.gain.cancelScheduledValues(t);x.gain.gain.setValueAtTime(0,t);x.node.stop(t+.005)}catch{}this.clicks.delete(x)}}
  panic(){this.stopGroup();this.resetMultisampleRoundRobin()}
  drum(n,velocity,when,duration=.14,part=4,group='live'){
   if(!this.ctx||!this.parts[part])return;
