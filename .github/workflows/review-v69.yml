@@ -1,0 +1,26 @@
+name: Verify grand acoustic detail candidate
+on:
+  push:
+    branches: ['review/gozie-v69']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Verify syntax
+        run: |
+          for f in src/*.js test/*.mjs; do node --check "$f"; done
+      - name: Browser dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Isolated priority PWA workspace integrity verification
+        run: node test/pwa-update.mjs
