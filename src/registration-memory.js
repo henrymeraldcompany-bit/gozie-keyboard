@@ -1,4 +1,4 @@
-import {sampleFingerprint} from './sample-fingerprint.js?v=60';
+import {sampleFingerprint} from './sample-fingerprint.js?v=61';
 // Named registration banks are local setup snapshots, separate from songs and
 // project-global voice library. The legacy ten-slot array maps to bank one.
 export const BANK_LIMIT=8,SLOT_COUNT=10,SEQUENCE_LIMIT=40;
@@ -101,7 +101,7 @@ const fields={
  style:['style','userStyle','tempo','variation','dynamics','custom','otsLink','otsSnapshot','autoFill'],
  mixer:['master','reverb','delay','deckPrefs','masterFX'],
  accompaniment:['acmp','metro','loop','pads'],
- keyboard:['transpose','octave','tune','scale','split','splitEnabled','keyTouchMode','keyTouchCurve','keyFixedVelocity','fingering','sustain','harmony','arpeggio','keyboardFX','mono'],
+ keyboard:['transpose','octave','tune','scale','split','splitEnabled','keyTouchMode','keyTouchCurve','keyFixedVelocity','touchAftertouch','fingering','sustain','harmony','arpeggio','keyboardFX','mono'],
  midi:['midiPrefs'],
  vocal:['vocalPrefs'],
 };

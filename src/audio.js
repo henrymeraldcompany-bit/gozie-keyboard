@@ -1,16 +1,16 @@
-import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=60';
-import {createOutputGuard} from './output-guard.js?v=60';
-import {instrumentProfile} from './expressive-instruments.js?v=60';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=60';
-import {resolveMultisample} from './multisample.js?v=60';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=60';
-import {VOICES,clamp} from './music.js?v=60';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=60';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=60';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=60';
-import {tunedFrequency} from './scale-tuning.js?v=60';
-import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=60';
-import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=60';
+import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=61';
+import {createOutputGuard} from './output-guard.js?v=61';
+import {instrumentProfile} from './expressive-instruments.js?v=61';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=61';
+import {resolveMultisample} from './multisample.js?v=61';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=61';
+import {VOICES,clamp} from './music.js?v=61';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=61';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=61';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=61';
+import {tunedFrequency} from './scale-tuning.js?v=61';
+import {DynamicsInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=61';
+import {resolveExpression,expressionSignal,expressiveVelocity} from './performance-expression.js?v=61';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.sustainedWaves=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){
@@ -122,7 +122,8 @@ export class Synth{
  }
  setModulation(value){this.modulation=clamp(Number.isFinite(value)?value:0,0,1);if(this.ctx)for(const o of this.all)this.applyExpression(o,o.exprPrefs)}
  setLocalPressure(value){this.localPressure=clamp(Number.isFinite(value)?value:0,0,1);if(this.ctx)for(const o of this.all)if(o.expressive&&!o.externalPressure){o.pressure=this.localPressure;this.applyExpression(o,o.exprPrefs)}}
- setPressure(key,value){const o=this.notes.get(key);if(!o?.expressive)return;o.pressure=clamp(Number.isFinite(value)?value:0,0,1);this.applyExpression(o,o.exprPrefs)}
+ setPressure(key,value,claim=false){const o=this.notes.get(key);if(!o?.expressive||o.releasing)return;if(claim)o.externalPressure=true;o.pressure=clamp(Number.isFinite(value)?value:0,0,1);this.applyExpression(o,o.exprPrefs)}
+ clearTouchPressure(key){const o=this.notes.get(key);if(!o?.expressive||o.releasing)return;o.externalPressure=false;o.pressure=this.localPressure;this.applyExpression(o,o.exprPrefs)}
  cleanupNote(o){o.sampleGain?.disconnect();o.gain.disconnect();o.exprGain?.disconnect();o.exprDepth?.disconnect();o.filter?.disconnect()}
  stealVoice(obj){
   if(!obj||!this.ctx)return;const t=this.ctx.currentTime;try{try{obj.gain.gain.cancelAndHoldAtTime(t)}catch{obj.gain.gain.cancelScheduledValues(t)}obj.gain.gain.setTargetAtTime(.00001,t,.004);for(const node of obj.nodes)try{node.stop(t+.028)}catch{}}catch{}

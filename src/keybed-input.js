@@ -46,3 +46,18 @@ export function keyNavTarget(key,n,start,count){
  if(key==='End')return end;
  return null;
 }
+
+// Touch/pen aftertouch is relative to the first credible reading, not a
+// manufactured position-to-pressure conversion. The ubiquitous .5 default
+// is ignored until this individual contact reports a non-default pressure.
+const crediblePressure=p=>Number.isFinite(p)&&p>0&&p<1&&Math.abs(p-.5)>.005;
+export function beginTouchExpression(type,pressure){
+ if(!['touch','pen'].includes(type))return null;
+ return {type,baseline:crediblePressure(pressure)?pressure:null,level:0};
+}
+export function updateTouchExpression(current,type,pressure){
+ if(!current||current.type!==type||!Number.isFinite(pressure)||pressure<0||pressure>1)return current;
+ if(current.baseline===null)return crediblePressure(pressure)?{...current,baseline:pressure}:current;
+ const level=Math.round(Math.max(0,Math.min(1,(pressure-current.baseline)/Math.max(.2,1-current.baseline)))*100)/100;
+ return level===current.level?current:{...current,level};
+}

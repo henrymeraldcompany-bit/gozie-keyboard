@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {keyDepth,pointerVelocity,normalizeKeyTouchMode,normalizeKeyTouchCurve,normalizeKeyFixedVelocity,eligibleColdStrike,coldStrikeDuration,COLD_STRIKE_LIMIT_MS,PC_KEY_CHARS,pcKeyAnchor,pcNoteForKey,keyboardInputId,keyNavTarget} from '../src/keybed-input.js';
+import {keyDepth,pointerVelocity,normalizeKeyTouchMode,normalizeKeyTouchCurve,normalizeKeyFixedVelocity,eligibleColdStrike,coldStrikeDuration,COLD_STRIKE_LIMIT_MS,PC_KEY_CHARS,pcKeyAnchor,pcNoteForKey,keyboardInputId,keyNavTarget,beginTouchExpression,updateTouchExpression} from '../src/keybed-input.js';
 import {defaultState} from '../src/music.js';
 import {emptyProject,validateProject} from '../src/project.js';
 import {registrationRecall} from '../src/registration-memory.js';
@@ -39,4 +39,16 @@ test('original computer keyboard notes and every valid visible range have determ
 test('accessible keyboard navigation is chromatic and bounded; keyboard input IDs distinguish independent presses',()=>{
  assert.equal(keyNavTarget('ArrowRight',60,48,24),61);assert.equal(keyNavTarget('ArrowLeft',60,48,24),59);assert.equal(keyNavTarget('ArrowDown',48,48,24),48);assert.equal(keyNavTarget('ArrowUp',71,48,24),71);assert.equal(keyNavTarget('Home',60,48,24),48);assert.equal(keyNavTarget('End',60,48,24),71);assert.equal(keyNavTarget('Tab',60,48,24),null);
  assert.equal(keyboardInputId('pc','KeyA','a'),keyboardInputId('pc','KeyA','A'));assert.equal(keyboardInputId('pc','','A'),keyboardInputId('pc','','a'));assert.notEqual(keyboardInputId('pc','Space',' '),keyboardInputId('accessible','Space',' '));
+});
+
+test('per-contact aftertouch waits for credible non-default sensor input, rises relative to the baseline and resets',()=>{
+ assert.equal(beginTouchExpression('mouse',.8),null);assert.equal(beginTouchExpression('touch',.5).baseline,null);assert.equal(beginTouchExpression('pen',1).baseline,null);
+ const unsupported=beginTouchExpression('touch',.5);assert.equal(updateTouchExpression(unsupported,'touch',.5),unsupported);assert.equal(updateTouchExpression(unsupported,'mouse',.8),unsupported);assert.equal(updateTouchExpression(unsupported,'touch',1),unsupported);
+ const supported=updateTouchExpression(unsupported,'touch',.25);assert.deepEqual(supported,{type:'touch',baseline:.25,level:0});const strong=updateTouchExpression(supported,'touch',.85);assert.equal(strong.level,.8);assert.equal(supported.level,0);assert.equal(updateTouchExpression(strong,'touch',.5).level,.33);assert.equal(updateTouchExpression(strong,'touch',.1).level,0);assert.equal(updateTouchExpression(strong,'touch',NaN),strong);
+ const pen=beginTouchExpression('pen',.9);assert.equal(updateTouchExpression(pen,'pen',1).level,.5);assert.equal(updateTouchExpression(pen,'touch',.99),pen);
+});
+test('screen aftertouch opt-in defaults off in legacy projects, persists and respects keyboard Freeze',()=>{
+ const p=emptyProject();delete p.settings.touchAftertouch;assert.equal(validateProject(p).settings.touchAftertouch,false);p.settings.touchAftertouch=true;assert.equal(validateProject(p).settings.touchAftertouch,true);p.settings.touchAftertouch='true';assert.throws(()=>validateProject(p));
+ const current={...defaultState(),touchAftertouch:true},saved={...defaultState(),touchAftertouch:false};
+ assert.equal(registrationRecall(current,saved,{enabled:true,categories:['keyboard']}).touchAftertouch,true);assert.equal(registrationRecall(current,saved,{enabled:false,categories:[]}).touchAftertouch,false);
 });
