@@ -1,4 +1,4 @@
-import {defaultVocalFX,normalizeVocalFX} from './vocal-fx-dsp.js?v=67';
+import {defaultVocalFX,normalizeVocalFX} from './vocal-fx-dsp.js?v=68';
 // Local Web Audio vocal processing. Permission and route activation are
 // deliberately session-only and never represented in project preferences.
 export const defaultVocalPrefs=()=>({gain:.8,mute:false,highpass:90,low:0,mid:0,high:0,compressor:true,threshold:-20,ratio:3,gate:false,gateThreshold:-48,reverbSend:0,delaySend:0,...defaultVocalFX()});
@@ -27,7 +27,7 @@ export function stopStream(stream){for(const track of stream?.getTracks?.()||[])
 const loadedModules=new WeakMap();
 function loadVocalWorklet(ctx){
  if(!ctx.audioWorklet?.addModule||typeof AudioWorkletNode!=='function')return Promise.reject(Error('AudioWorklet unavailable'));
- if(!loadedModules.has(ctx)){const loading=Promise.resolve().then(()=>ctx.audioWorklet.addModule(new URL('./vocal-fx-worklet.js?v=67',import.meta.url))).catch(e=>{loadedModules.delete(ctx);throw e});loadedModules.set(ctx,loading)}
+ if(!loadedModules.has(ctx)){const loading=Promise.resolve().then(()=>ctx.audioWorklet.addModule(new URL('./vocal-fx-worklet.js?v=68',import.meta.url))).catch(e=>{loadedModules.delete(ctx);throw e});loadedModules.set(ctx,loading)}
  return loadedModules.get(ctx)
 }
 export class VocalChannel{

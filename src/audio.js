@@ -1,16 +1,16 @@
-import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=67';
-import {createOutputGuard} from './output-guard.js?v=67';
-import {instrumentProfile} from './expressive-instruments.js?v=67';
-import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=67';
-import {resolveMultisample} from './multisample.js?v=67';
-import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=67';
-import {VOICES,clamp} from './music.js?v=67';
-import {resolvePatch,resolveMix} from './voice-editor.js?v=67';
-import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=67';
-import {physicalProfile,breathNoise} from './physical-voices.js?v=67';
-import {tunedFrequency} from './scale-tuning.js?v=67';
-import {DynamicsInsert,ModulationInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=67';
-import {resolveExpression,expressionSignal,expressiveCutoff,expressiveVelocity} from './performance-expression.js?v=67';
+import {sustainedProfile,SustainedWaveCache,SUSTAINED_MODELS,sustainedRate} from './sustained-voices.js?v=68';
+import {createOutputGuard} from './output-guard.js?v=68';
+import {instrumentProfile} from './expressive-instruments.js?v=68';
+import {grandPianoProfile,hammerNoise} from './grand-piano.js?v=68';
+import {resolveMultisample} from './multisample.js?v=68';
+import {sampleFor,sampleAudioBuffer,samplePitchRate} from './sample-instruments.js?v=68';
+import {VOICES,clamp} from './music.js?v=68';
+import {resolvePatch,resolveMix} from './voice-editor.js?v=68';
+import {defaultDrumSetup,normalizeDrumSetup,drumEdit,mapDrumNote,makeDrumPCM,drumBufferKey} from './drums.js?v=68';
+import {physicalProfile,breathNoise} from './physical-voices.js?v=68';
+import {tunedFrequency} from './scale-tuning.js?v=68';
+import {DynamicsInsert,ModulationInsert,createThreeBandEQ,createMasterBus,updateMasterBus,resolveMasterFX} from './dynamics-insert.js?v=68';
+import {resolveExpression,expressionSignal,expressiveCutoff,expressiveVelocity,continuousPitchAllowed} from './performance-expression.js?v=68';
 export class Synth{
  constructor(){this.ctx=null;this.bend=0;this.notes=new Map();this.all=new Set();this.drums=new Set();this.audioPads=new Set();this.clicks=new Set();this.drumBuffers=new Map();this.sampleBuffers=new Map();this.multiRoundRobin=new Map();this.drumSetup=defaultDrumSetup();this.parts=[];this.airBuffer=null;this.hammerBuffer=null;this.sustainedWaves=null;this.modulation=0;this.localPressure=0}
  prepare(state,offlineContext=null){
@@ -87,7 +87,8 @@ export class Synth{
    const x=sustainedProfile(v.model,n+(p.octave||0)*12,velocity,v.articulation,v.color,c.sampleRate,Math.max(f,f0)),sum=c.createGain(),body=c.createGain();sum.connect(body);
    if(x.brightnessStart&&x.brightnessHold){const shading=c.createBiquadFilter();shading.type='lowpass';shading.Q.value=.55;shading.frequency.setValueAtTime(x.brightnessStart,t);shading.frequency.setTargetAtTime(x.brightnessHold,t,x.brightnessTime);body.connect(shading).connect(gain)}else body.connect(gain);
    this.sustainedWaves??=new SustainedWaveCache(c);
-   const wave=(coefficients,ratio,cents)=>{if(!coefficients.some(z=>z!==0))return;const o=c.createBufferSource();o.buffer=this.sustainedWaves.get(coefficients);o.loop=true;const rate=sustainedRate(f*ratio,o.buffer.length,o.buffer.sampleRate);o.playbackRate.value=rate;if(legato&&expr.glide>0){o.playbackRate.setValueAtTime(sustainedRate(f0*ratio,o.buffer.length,o.buffer.sampleRate),t);o.playbackRate.exponentialRampToValueAtTime(rate,t+expr.glide)}o.detune.value=this.bend+cents;obj.pitches.push({node:o,cents});o.connect(sum);o.start(t);obj.nodes.push(o)};
+   if(expr&&group==='live'){obj.continuous={signature:JSON.stringify(v),f,origin:f,highestRatio:Math.max(1,...x.main.map((q,i)=>q?(i+1):0),...x.second.map((q,i)=>q?(i+1)*x.secondRatio:0)),waves:[]}}
+   const wave=(coefficients,ratio,cents)=>{if(!coefficients.some(z=>z!==0))return;const o=c.createBufferSource();o.buffer=this.sustainedWaves.get(coefficients);o.loop=true;const rate=sustainedRate(f*ratio,o.buffer.length,o.buffer.sampleRate);o.playbackRate.value=rate;if(legato&&expr.glide>0){o.playbackRate.setValueAtTime(sustainedRate(f0*ratio,o.buffer.length,o.buffer.sampleRate),t);o.playbackRate.exponentialRampToValueAtTime(rate,t+expr.glide)}o.detune.value=this.bend+cents;obj.pitches.push({node:o,cents});if(obj.continuous)obj.continuous.waves.push({node:o,ratio});o.connect(sum);o.start(t);obj.nodes.push(o)};
    wave(x.main,1,0);wave(x.second,x.secondRatio,x.secondCents+v.detune);
    if(x.motion>0){const motion=c.createOscillator(),depth=c.createGain();sum.gain.value=1-x.motion;motion.frequency.value=v.model==='drawbar'?v.rotaryRate:x.motionRate;depth.gain.value=x.motion;motion.connect(depth).connect(sum.gain);motion.start(t);obj.nodes.push(motion)}
    if(v.vibrato>0){const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=v.vibratoRate;depth.gain.value=v.vibrato;lfo.connect(depth);for(const {node} of obj.pitches)depth.connect(node.detune);lfo.start(t);obj.nodes.push(lfo)}
@@ -122,6 +123,23 @@ export class Synth{
   if(expr)this.applyExpression(obj,expr,t,true);
   if(duration!=null)this.release(obj,v.release,t+duration);
   return obj
+ }
+ // Continuous legato is limited to compatible sustained procedural
+ // voices. No new oscillator, breath attack or gain envelope is triggered.
+ retuneContinuous(obj,n,velocity,s,{pressure,time}={}){
+  const c=this.ctx,p=s.parts[obj?.part],old=obj?.continuous;if(!c||!old||!p||obj.releasing||!obj.expressive||!s.mono||s.sustain||!p.enabled||p.muted||s.parts.slice(0,10).some(x=>x.solo)&&!p.solo||p.sample||p.multisample)return false;
+  const pref=resolveExpression(p.expression),v=resolvePatch(p.voice,p.patch);if(!pref.continuousLegato||JSON.stringify(v)!==old.signature)return false;
+  const f=tunedFrequency(clamp(n+(p.octave||0)*12,0,127),s.tune,s.scale);if(!continuousPitchAllowed(old.origin,f,c.sampleRate,old.highestRatio)||!continuousPitchAllowed(old.f,f,c.sampleRate,old.highestRatio))return false;
+  const t=Math.max(c.currentTime,obj.when,time??0);
+  for(const {node,ratio} of old.waves){
+   const param=node.playbackRate,target=sustainedRate(f*ratio,node.buffer.length,node.buffer.sampleRate);try{param.cancelAndHoldAtTime(t)}catch{const value=param.value;param.cancelScheduledValues(t);param.setValueAtTime(value,t)}if(pref.glide<=0)param.setValueAtTime(target,t);else param.exponentialRampToValueAtTime(target,t+pref.glide)
+  }
+  old.f=f;obj.note=n;obj.exprVelocity=expressiveVelocity(velocity,pref);obj.pressure=pressure??this.localPressure;obj.externalPressure=pressure!==undefined;this.applyExpression(obj,pref,t);return true;
+ }
+ transferContinuous(oldKey,newKey,n,velocity,s,options={}){
+  if(this.offline||this.notes.has(newKey))return null;const obj=this.notes.get(oldKey);
+  if(!this.retuneContinuous(obj,n,velocity,s,options))return null;
+  this.notes.delete(oldKey);obj.key=newKey;this.notes.set(newKey,obj);return obj;
  }
  applyExpression(obj,raw,t=this.ctx?.currentTime??0,immediate=false){if(!obj?.expressive||obj.releasing||!this.ctx)return;const p=resolveExpression(raw),signal=expressionSignal(p,this.modulation,obj.pressure,obj.exprVelocity),signature=JSON.stringify(signal);obj.exprPrefs=p;if(obj.exprSignature===signature&&!immediate)return;obj.exprSignature=signature;const time=Math.max(t,obj.when);
   const update=(param,v)=>{if(immediate)param.setValueAtTime(v,time);else param.setTargetAtTime(v,time,.015)};
