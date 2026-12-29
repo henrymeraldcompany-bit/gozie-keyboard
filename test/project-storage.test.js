@@ -41,22 +41,32 @@ test('complete mirror failure returns false without replacing old head; IDB-only
  s.deny=()=>false;assert(await c.save(c.project,{mirror:false}));assert.equal(recover(s).settings.master,.28);
 });
 test('one active + latest coalescing, ordered immutable snapshots, no stale fallback over newer tab',async()=>{
- const s=new MemoryStorage(),writes=[],releases=[];const a=store(s,{writeDisk:x=>{writes.push(x);return new Promise(resolve=>releases.push(resolve))}});a.project.settings.sampleBank=[asset()];a.project.settings.master=.11;assert(await a.save(a.project));assert.equal(writes.length,1);
- for(let i=0;i<40;i++){a.project.settings.master=i/100;assert(await a.save(a.project))}assert.equal(writes.length,1);assert.equal(writes[0].project.settings.master,.11);assert.equal(recover(s).settings.master,.39);
- releases.shift()(true);await a.flush();await new Promise(r=>setImmediate(r));const second=a.flush();assert.equal(writes.length,2);assert.equal(writes[1].project.settings.master,.39);releases.shift()(true);await second;
- // Older queued DB-only write errors after another tab has saved a newer revision.
- const old=store(s,{writer:'old',writeDisk:x=>new Promise(resolve=>releases.push(resolve))});old.project.settings.master=.52;s.deny=()=>true;const pending=old.save(old.project);assert.equal(releases.length,1);s.deny=()=>false;
- const newest=store(s,{writer:'new',clock:()=>1000});newest.project.settings.master=.87;assert(await newest.save(newest.project));releases.shift()(false);assert.equal(await pending,false);assert.equal(recover(s).settings.master,.87);
+ const s=new MemoryStorage(),writes=[],releases=[];const a=store(s,{writeDisk:x=>{writes.push(x);return new Promise(resolve=>releases.push(resolve))}});a.project.settings.sampleBank=[asset()];a.project.settings.master=.11;const first=a.save(a.project);assert.equal(writes.length,1);const pending=[];
+ for(let i=0;i<40;i++){a.project.settings.master=i/100;pending.push(a.save(a.project))}assert.equal(writes.length,1);assert.equal(writes[0].project.settings.master,.11);assert.equal(s.getItem(K.journal),null,'uncommitted disk candidate must not publish mirror');
+ releases.shift()(true);assert(await first);await a.flush();await new Promise(r=>setImmediate(r));const second=a.flush();assert.equal(writes.length,2);assert.equal(writes[1].project.settings.master,.39);releases.shift()(true);await second;assert((await Promise.all(pending)).every(Boolean));assert.equal(recover(s).settings.master,.39);
+ const old=store(s,{writer:'old',writeDisk:x=>new Promise(resolve=>releases.push(resolve))});old.project.settings.master=.52;s.deny=()=>true;const rejected=old.save(old.project);assert.equal(releases.length,1);s.deny=()=>false;
+ const newest=store(s,{writer:'new',clock:()=>1000});newest.project.settings.master=.87;assert(await newest.save(newest.project));releases.shift()(false);assert.equal(await rejected,false);assert(old.conflict);assert.equal(recover(s).settings.master,.87);
 });
-test('cross-tab sample replacement and subsequent stale tab edit retain independently valid assets, never retarget',async()=>{
+test('cross-tab sample replacement and stale edits preserve the newer saved head and original draft',async()=>{
  const s=new MemoryStorage(),a=store(s);a.project.settings.sampleBank=[asset('same',1)];assert(await a.save(a.project));const b=store(s,{writer:'B'});b.project.settings.sampleBank=[asset('same',2)];assert(await b.save(b.project));assert.deepEqual(recover(s).settings.sampleBank,b.project.settings.sampleBank);
- a.project.settings.master=.33;assert(await a.save(a.project));assert.deepEqual(recover(s).settings.sampleBank,a.project.settings.sampleBank);assert.equal(recover(s).settings.master,.33);assert.equal(s.writes.filter(x=>x.k.startsWith(K.pcm)).length,2);
+ const count=s.writes.length;assert(await a.flushAll());assert.equal(s.writes.length,count,'clean reopening must not make a fresh save');
+ a.project.settings.master=.33;assert.equal(await a.save(a.project),false);assert(a.conflict);assert.equal(await a.flushAll(),false);assert.deepEqual(recover(s).settings.sampleBank,b.project.settings.sampleBank);assert.equal(a.project.settings.master,.33);assert.equal(s.writes.filter(x=>x.k.startsWith(K.pcm)).length,2);assert.equal(s.writes.length,count);
 });
-
+test('authoritative disk-only compare and swap refuses concurrent stale base even with no mirror',async()=>{
+ const s=new MemoryStorage({deny:()=>true});let disk=null;const opts={writeDisk:async(entry,base)=>{if(disk&&disk.rev>(base?.rev||0))return 'conflict';disk=entry;return true},readDisk:async()=>disk};
+ const a=store(s,opts),b=store(s,{...opts,writer:'B'});b.project.settings.master=.77;assert(await b.save(b.project));a.project.settings.master=.33;assert.equal(await a.save(a.project),false);assert(a.conflict);assert.equal(disk.project.settings.master,.77);assert.equal(a.project.settings.master,.33);
+ const c=store(s,{...opts,writer:'C',disk});c.project.settings.master=.55;assert(await c.save(c.project));assert.equal(disk.project.settings.master,.55);
+});
 test('near-quota migration does not allocate duplicate legacy PCM; newer atomic full fallback supersedes old compact pointer',async()=>{
  const large={...asset(),frames:30000,pcm:encodeSamplePCM(new Uint8Array(60000).fill(7))},p=fixture([large]),s=new MemoryStorage();legacy(s,p);s.limit=s.getItem(K.legacy).length+K.legacy.length+18000;const a=store(s);a.project.settings.master=.29;assert(await a.save(a.project));assert.equal(s.writes.filter(x=>x.k.startsWith(K.pcm)).length,0);assert.equal(recover(s).settings.master,.29);assert.deepEqual(recover(s).settings.sampleBank,[large]);
  // Changed audio requires an atomic full fallback if both additional blob and new
  // compact metadata writes cannot be allocated. The old compact pointer is older.
  const replacement={...large,pcm:encodeSamplePCM(new Uint8Array(60000).fill(9))};s.deny=k=>k.startsWith(K.pcm)||k===K.journal;a.project.settings.sampleBank=[replacement];a.project.settings.master=.59;assert(await a.save(a.project));assert.equal(recover(s).settings.master,.59);assert.deepEqual(recover(s).settings.sampleBank,[replacement]);assert(JSON.parse(s.getItem(K.legacy)).rev>JSON.parse(s.getItem(K.journal)).rev);
  s.deny=k=>k.startsWith(K.pcm);a.project.settings.master=.69;assert(await a.save(a.project));assert.equal(recover(s).settings.master,.69);assert.deepEqual(recover(s).settings.sampleBank,[replacement]);
+});
+test('continuous fader edits coalesce between authoritative commits and explicit drain saves latest',async()=>{
+ const s=new MemoryStorage(),writes=[];const a=store(s,{writeDisk:async x=>{writes.push(x);return true}});
+ a.project.settings.master=.2;assert(await a.save(a.project,{coalesce:true}));const pending=[];
+ for(let i=0;i<40;i++){a.project.settings.master=i/100;pending.push(a.save(a.project,{coalesce:true}))}
+ assert.equal(writes.length,1);assert(a.pending);assert.equal(recover(s).settings.master,.2);assert(await a.flushAll());assert((await Promise.all(pending)).every(Boolean));assert.equal(writes.length,2);assert.equal(recover(s).settings.master,.39);assert(!a.pending);
 });
