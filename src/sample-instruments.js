@@ -1,4 +1,4 @@
-import {sampleFingerprint} from './sample-fingerprint.js?v=63';
+import {sampleFingerprint} from './sample-fingerprint.js?v=64';
 // Locally provided, bounded mono PCM16 instrument assets. No URLs or audio
 // fetching; all imported data is explicit user-provided WAV or GOZIE asset JSON.
 export const SAMPLE_LIMIT=8,MAX_SAMPLE_SECONDS=5,MAX_SAMPLE_PCM=1024*1024,MAX_SAMPLE_FILE=1024*1024+4096;
