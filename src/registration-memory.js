@@ -1,3 +1,4 @@
+import {sampleFingerprint} from './sample-fingerprint.js?v=58';
 // Named registration banks are local setup snapshots, separate from songs and
 // project-global voice library. The legacy ten-slot array maps to bank one.
 export const BANK_LIMIT=8,SLOT_COUNT=10,SEQUENCE_LIMIT=40;
@@ -114,4 +115,46 @@ export function registrationRecall(current,saved,freeze){
   if(partFields[category]&&Array.isArray(target.parts)&&Array.isArray(current.parts))for(let i=0;i<target.parts.length;i++)if(current.parts[i])assignFields(target.parts[i],current.parts[i],partFields[category]);
  }
  return target;
+}
+
+// Portable bank files carry setup snapshots and content-bound local sample
+// references only, not PCM, global libraries, session state or stable IDs.
+export const REGISTRATION_BANK_FILE_LIMIT=6*1024*1024;
+const withoutGlobalSetup=x=>{if(!object(x))throw Error('Invalid registration setup');const {sampleBank,multisampleBank,patchBank,scaleBank,otsOverrides,...rest}=x;return rest};
+function standaloneSetup(x,validateSetup){if(typeof validateSetup!=='function')throw Error('Registration setup validator required');return withoutGlobalSetup(validateSetup(withoutGlobalSetup(x)))}
+function portableBank(raw,validateSetup){
+ const b=validateRegistrationMemory({banks:[raw],activeBank:0,freeze:{enabled:false,categories:[]}},x=>standaloneSetup(x,validateSetup)).banks[0];
+ return {name:b.name,slots:b.slots.map(s=>s?{name:s.name,setup:s.setup}:null),sequence:b.sequence,cursor:-1,wrap:b.wrap};
+}
+function bankDependencies(bank,assets){
+ const refs=new Map(),byId=new Map(assets.map(a=>[a.id,a]));
+ function visit(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){for(const child of x)visit(child);return}
+  if(x.sample?.id){const id=x.sample.id,a=byId.get(id);if(!a||!sampleFingerprint(a))throw Error('Missing local sample '+id+' · import its matching sample file first');
+   const fingerprint=sampleFingerprint(a);if(x.fingerprint!==undefined&&x.fingerprint!==fingerprint||x.rate!==undefined&&x.rate!==a.rate||x.frames!==undefined&&x.frames!==a.frames)throw Error('Changed local sample '+id+' · exact original audio required');
+   refs.set(id,{id,fingerprint,rate:a.rate,frames:a.frames});
+  }
+  for(const child of Object.values(x))visit(child)
+ }
+ for(const slot of bank.slots)if(slot)visit(slot.setup);return [...refs.values()].sort((a,b)=>a.id.localeCompare(b.id))
+}
+function validateDependencyList(raw){
+ if(!Array.isArray(raw)||raw.length>8)throw Error('Invalid registration audio references');
+ const ids=new Set();return raw.map(x=>{if(!object(x)||!stableRegistrationId(x.id)||ids.has(x.id)||typeof x.fingerprint!=='string'||!(/^[a-f0-9]{64}$/).test(x.fingerprint)||!integer(x.rate,8000,48000)||!integer(x.frames,1,x.rate*5))throw Error('Invalid registration audio reference');ids.add(x.id);return {id:x.id,fingerprint:x.fingerprint,rate:x.rate,frames:x.frames}}).sort((a,b)=>a.id.localeCompare(b.id))
+}
+export function registrationBankFile(memory,index,assets,validateSetup){
+ const bank=portableBank(memory.banks[bankIndex(memory,index)],validateSetup);
+ return {format:'gozie-registration-bank',version:1,bank,dependencies:bankDependencies(bank,assets)};
+}
+export function importRegistrationBank(memory,raw,assets,validateSetup){
+ if(memory.banks.length>=BANK_LIMIT)throw Error('Eight banks maximum · no existing bank was replaced');
+ if(raw?.format!=='gozie-registration-bank'||raw.version!==1||!object(raw.bank))throw Error('Invalid GOZIE registration bank file');
+ const bank=portableBank(raw.bank,validateSetup),expected=validateDependencyList(raw.dependencies),actual=bankDependencies(bank,assets);
+ if(JSON.stringify(expected)!==JSON.stringify(actual))throw Error('Registration audio identity mismatch · import the exact local sample files first');
+ const names=new Set(memory.banks.map(b=>b.name.toLowerCase()));let name=bank.name,n=2;
+ while(names.has(name.toLowerCase())){const suffix=' ('+n+++')';name=bank.name.slice(0,40-suffix.length)+suffix}
+ // Always fresh IDs: copying/importing cannot redirect existing setlists.
+ const used=new Set(memory.banks.flatMap(b=>[b.id,...b.slots.filter(Boolean).map(s=>s.id)]));
+ const fresh=prefix=>{let id;do{id=registrationId(prefix)}while(used.has(id));used.add(id);return id};
+ const imported={...bank,id:fresh('bank'),name,slots:bank.slots.map(s=>s?{...s,id:fresh('slot')}:null)};
+ return {...memory,banks:[...memory.banks,imported],activeBank:memory.banks.length};
 }

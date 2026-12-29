@@ -1,10 +1,10 @@
-import {staffClef,staffZoom} from './staff-score.js?v=57';
-import {normalizeMultisample} from './multisample.js?v=57';
-import {normalizeSampleMapping} from './sample-instruments.js?v=57';
-import {resolveCompressor} from './dynamics-insert.js?v=57';
-import {VOICES} from './music.js?v=57';
-import {clamp,vlq} from './music.js?v=57';
-import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=57';
+import {staffClef,staffZoom} from './staff-score.js?v=58';
+import {normalizeMultisample} from './multisample.js?v=58';
+import {normalizeSampleMapping} from './sample-instruments.js?v=58';
+import {resolveCompressor} from './dynamics-insert.js?v=58';
+import {VOICES} from './music.js?v=58';
+import {clamp,vlq} from './music.js?v=58';
+import {defaultMeters,normalizeMeters,normalizeCues,decodeCueText,scoreChannel,MIDI_CUE_TYPES,MIDI_CUE_META,MAX_CUES} from './score.js?v=58';
 export const PPQ=480,MAX_NOTES=12000,MAX_TICK=PPQ*4*2048;
 const finite=n=>Number.isFinite(n);
 export const gmVoice=p=>({4:3,24:9,33:12,68:44,71:43})[p]??[0,3,28,6,9,11,12,15,15,17,18,22,20,26,24,31][clamp(Math.floor(p/8),0,15)];
