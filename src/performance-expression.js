@@ -3,12 +3,14 @@
 export const EXPRESSION_PARAMS={
  modDepth:[0,150,1,'Wheel vibrato depth (cents)'],modRate:[.3,12,.1,'Expression vibrato rate (Hz)'],
  pressureVibrato:[0,100,1,'Pressure vibrato depth (cents)'],pressureGain:[0,1,.05,'Pressure level boost (+0–6 dB)'],
+ wheelFilter:[-3,3,.1,'Wheel brightness (cutoff octaves)'],pressureFilter:[-3,3,.1,'Pressure brightness (cutoff octaves)'],velocityFilter:[-3,3,.1,'Strike brightness (cutoff octaves)'],
  velocityCurve:[.5,2,.05,'Velocity curve (1 linear)'],glide:[0,.25,.005,'Mono overlap glide (s)']
 };
-export const defaultExpression=()=>({modDepth:0,modRate:5.5,pressureVibrato:0,pressureGain:0,velocityCurve:1,legato:false,glide:.045});
+export const defaultExpression=()=>({modDepth:0,modRate:5.5,pressureVibrato:0,pressureGain:0,wheelFilter:0,pressureFilter:0,velocityFilter:0,velocityCurve:1,legato:false,glide:.045});
 const unit=v=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;
 export function resolveExpression(raw){const d=defaultExpression(),out={legato:raw?.legato===true};for(const [k,[lo,hi]] of Object.entries(EXPRESSION_PARAMS)){const v=raw?.[k];out[k]=typeof v==='number'&&Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d[k]}return out}
-export function expressionSignal(raw,wheel=0,pressure=0){const p=resolveExpression(raw);return {depth:p.modDepth*unit(wheel)+p.pressureVibrato*unit(pressure),rate:p.modRate,gain:1+p.pressureGain*unit(pressure)}}
+export function expressionSignal(raw,wheel=0,pressure=0,velocity=1){const p=resolveExpression(raw);return {cutoffOctaves:p.wheelFilter*unit(wheel)+p.pressureFilter*unit(pressure)+p.velocityFilter*(unit(velocity)-1),depth:p.modDepth*unit(wheel)+p.pressureVibrato*unit(pressure),rate:p.modRate,gain:1+p.pressureGain*unit(pressure)}}
+export function expressiveCutoff(base,sampleRate,octaves){return Math.max(20,Math.min(sampleRate*.49,base*2**octaves))}
 export function expressiveVelocity(velocity,raw){return unit(velocity)**resolveExpression(raw).velocityCurve}
 export class MidiExpressionTracker{
  constructor(){this.channel=new Map();this.poly=new Map();this.modOwner=null}
