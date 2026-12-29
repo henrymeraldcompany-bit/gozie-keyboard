@@ -2,6 +2,12 @@
 // automatic playback on settings restore. One pitch can have many owners.
 export const HELD_ARP_MODES=[['heldUp','Held keys · up'],['heldDown','Held keys · down'],['heldUpDown','Held keys · up-down'],['heldPlayed','Held keys · played order']];
 export const isHeldArpMode=mode=>HELD_ARP_MODES.some(([id])=>id===mode);
+// Never replay a stale onset after a stalled main thread. Allow only small
+// ordinary timer jitter relative to the subdivision; the next grid stays fixed.
+export function lateHeldArpSteps(nextAt,now,stepSeconds){
+ const tolerance=Math.min(.025,stepSeconds*.1);
+ return Math.max(0,Math.ceil((now-nextAt-tolerance)/stepSeconds));
+}
 export class HeldArpPool{
  constructor(){this.owners=new Map();this.orders=new Map();this.serial=0;this.cursor={last:null,lastOrder:null,direction:1}}
  get size(){return this.owners.size}

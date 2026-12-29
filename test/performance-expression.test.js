@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveExpression,defaultExpression,expressionSignal,expressiveVelocity,MidiExpressionTracker} from '../src/performance-expression.js';
+import {resolveExpression,defaultExpression,expressionSignal,expressiveCutoff,expressiveVelocity,MidiExpressionTracker} from '../src/performance-expression.js';
 import {decodeMidi,defaultMidiPrefs,normalizeMidiPrefs} from '../src/midi-routing.js';
 import {emptyProject,validateProject} from '../src/project.js';
 import {registrationRecall} from '../src/registration-memory.js';
 test('neutral old performance and bounded expressive depth, gain, velocity and glide',()=>{
- assert.deepEqual(resolveExpression(),defaultExpression());assert.deepEqual(expressionSignal(undefined,1,1),{depth:0,rate:5.5,gain:1});assert.equal(expressiveVelocity(.5),.5);
- const p=resolveExpression({modDepth:999,pressureVibrato:50,pressureGain:2,modRate:0,glide:10,legato:true,velocityCurve:2});assert.equal(p.modDepth,150);assert.equal(p.modRate,.3);assert.equal(p.glide,.25);assert.equal(p.pressureGain,1);assert(p.legato);assert.deepEqual(expressionSignal(p,.5,1),{depth:125,rate:.3,gain:2});assert.equal(expressiveVelocity(.5,p),.25);
+ assert.deepEqual(resolveExpression(),defaultExpression());assert.deepEqual(expressionSignal(undefined,1,1),{cutoffOctaves:0,depth:0,rate:5.5,gain:1});assert.equal(expressiveVelocity(.5),.5);
+ const p=resolveExpression({modDepth:999,pressureVibrato:50,pressureGain:2,modRate:0,glide:10,legato:true,velocityCurve:2});assert.equal(p.modDepth,150);assert.equal(p.modRate,.3);assert.equal(p.glide,.25);assert.equal(p.pressureGain,1);assert(p.legato);assert.deepEqual(expressionSignal(p,.5,1),{cutoffOctaves:0,depth:125,rate:.3,gain:2});assert.equal(expressiveVelocity(.5,p),.25);
 });
 test('standard CC1, channel pressure length two, poly pressure and explicit disabled/filter/conflict mapping',()=>{
  const def=defaultMidiPrefs();assert.deepEqual(decodeMidi([0xb0,1,127],def),{kind:'modulation',channel:1,cc:1,value:1});assert.equal(decodeMidi([0xd0,127],def),null);assert.equal(decodeMidi([0xa0,60,127],def),null);
@@ -20,7 +20,20 @@ test('channel and per-key pressure ownership stays independent and resets cleanl
  x.forgetPoly(a.port,a.channel,a.rawNote);assert.equal(x.pressure(a),.4);x.ownMod(a.port,a.channel);assert.equal(x.clear(c.port,c.channel),false);assert.equal(x.pressure(c),0);assert.equal(x.clear(a.port,a.channel),true);assert.equal(x.pressure(a),0);
 });
 test('project and registration freeze retain expression preferences but never live controller state',()=>{
- const p=emptyProject();p.settings.parts[0].expression={modDepth:80,pressureGain:.5,velocityCurve:.75,legato:true,glide:.15};p.settings.parts[0].pressure=1;p.settings.modulation=1;p.settings.midiPrefs={...p.settings.midiPrefs,modulationCC:11,pressureMode:'both',liveWheel:1};p.registrations=[p.settings];p.playlist=[{name:'Expressive setup',setup:p.settings}];const valid=validateProject(JSON.parse(JSON.stringify(p)));
- for(const s of [valid.settings,valid.registrations[0],valid.playlist[0].setup]){assert.equal(s.parts[0].expression.modDepth,80);assert.equal(s.parts[0].expression.legato,true);assert.equal(s.midiPrefs.pressureMode,'both');assert(!Object.hasOwn(s,'modulation'));assert(!Object.hasOwn(s.parts[0],'pressure'));assert(!Object.hasOwn(s.midiPrefs,'liveWheel'))}
+ const p=emptyProject();p.settings.parts[0].expression={modDepth:80,pressureGain:.5,wheelFilter:1.2,pressureFilter:-.8,velocityFilter:2,velocityCurve:.75,legato:true,glide:.15};p.settings.parts[0].pressure=1;p.settings.modulation=1;p.settings.midiPrefs={...p.settings.midiPrefs,modulationCC:11,pressureMode:'both',liveWheel:1};p.registrations=[p.settings];p.playlist=[{name:'Expressive setup',setup:p.settings}];const valid=validateProject(JSON.parse(JSON.stringify(p)));
+ for(const s of [valid.settings,valid.registrations[0],valid.playlist[0].setup]){assert.equal(s.parts[0].expression.modDepth,80);assert.equal(s.parts[0].expression.legato,true);assert.equal(s.parts[0].expression.wheelFilter,1.2);assert.equal(s.parts[0].expression.pressureFilter,-.8);assert.equal(s.parts[0].expression.velocityFilter,2);assert.equal(s.midiPrefs.pressureMode,'both');assert(!Object.hasOwn(s,'modulation'));assert(!Object.hasOwn(s.parts[0],'pressure'));assert(!Object.hasOwn(s.midiPrefs,'liveWheel'))}
  const live=emptyProject().settings,recall=registrationRecall(live,valid.registrations[0],{enabled:true,categories:['voices','midi']});assert.equal(recall.parts[0].expression,undefined);assert.equal(recall.midiPrefs.pressureMode,'off')
+});
+
+test('signed brightness modulation is independently bounded, neutral and velocity sensitive',()=>{
+ const p=resolveExpression({wheelFilter:9,pressureFilter:-9,velocityFilter:2});
+ assert.equal(p.wheelFilter,3);assert.equal(p.pressureFilter,-3);
+ assert.equal(expressionSignal(p,1,0,1).cutoffOctaves,3);
+ assert.equal(expressionSignal(p,0,1,1).cutoffOctaves,-3);
+ assert.equal(expressionSignal(p,0,0,.25).cutoffOctaves,-1.5);
+ assert.equal(expressionSignal(p,1,1,1).cutoffOctaves,0);
+ assert.equal(expressiveCutoff(1000,48000,2),4000);
+ assert.equal(expressiveCutoff(1000,48000,-2),250);
+ assert.equal(expressiveCutoff(20000,22050,9),22050*.49);
+ assert.equal(expressiveCutoff(20,48000,-9),20);
 });

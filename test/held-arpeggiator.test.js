@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {HeldArpPool,isHeldArpMode,HELD_ARP_MODES} from '../src/held-arpeggiator.js';
+import {HeldArpPool,isHeldArpMode,HELD_ARP_MODES,lateHeldArpSteps} from '../src/held-arpeggiator.js';
 import {normalizeKeyboardFX,defaultKeyboardFX,arpPattern,arpStepSeconds} from '../src/keyboard-effects.js';
 import {makeChord} from '../src/music.js';import {emptyProject,validateProject} from '../src/project.js';import {registrationRecall} from '../src/registration-memory.js';
 const fill=()=>{const p=new HeldArpPool();p.add('g',{note:67,velocity:.8});p.add('c',{note:60,velocity:.5,externalToken:4});p.add('e',{note:64,velocity:.6});return p};
@@ -17,4 +17,15 @@ test('pool changes preserve cursor direction/played order and allow future step 
 test('held pool bounded and modes retain legacy default, exact tempo, project/registration freeze',()=>{
  const p=new HeldArpPool();for(let i=0;i<256;i++)assert(p.add(i,{note:i%128,velocity:.8}));assert(!p.add(257,{note:1,velocity:.8}));assert.equal(p.notes().length,128);assert.equal(arpStepSeconds('sixteenth',120),.125);assert.equal(arpStepSeconds('triplet',90),60/90/3);assert.equal(defaultKeyboardFX().arpMode,'legacy');
  for(const [mode] of HELD_ARP_MODES){assert(isHeldArpMode(mode));const fx=normalizeKeyboardFX({arpMode:mode,arpDivision:'eighth',arpGate:.45});assert.equal(fx.arpMode,mode);assert.deepEqual(arpPattern(60,makeChord(),0,.8,120,fx),[]);const project=emptyProject();project.settings.keyboardFX=fx;project.registrations=[project.settings];const r=validateProject(JSON.parse(JSON.stringify(project)));assert.deepEqual(r.settings.keyboardFX,fx);assert.deepEqual(r.registrations[0].keyboardFX,fx);assert.equal(registrationRecall(emptyProject().settings,r.settings,{enabled:true,categories:['keyboard']}).keyboardFX.arpMode,'legacy')}
+});
+
+test('late held arp skips stale grid onsets even if their gate has not ended',()=>{
+ assert.equal(lateHeldArpSteps(1,.98,.25),0);
+ assert.equal(lateHeldArpSteps(1,1.018,.25),0);
+ assert.equal(lateHeldArpSteps(1,1.12,.25),1);
+ assert.equal(lateHeldArpSteps(1,1.51,.25),2);
+ assert.equal(lateHeldArpSteps(1,1.64,.25),3);
+ assert.equal(lateHeldArpSteps(1,1.009,.05),1);
+ assert.equal(lateHeldArpSteps(1,1.003,.05),0);
+ for(let i=0;i<1000;i++){const dt=.05+(i%30)*.01,now=1+i*.007,skip=lateHeldArpSteps(1,now,dt),grid=1+dt*skip;assert(grid>=now-Math.min(.025,dt*.1)-1e-9);assert(grid<now+dt+1e-9)}
 });
